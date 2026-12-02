@@ -168,7 +168,7 @@ export interface Dict {
     project: string;
     person: string;
     report: string;
-    portfolio: string;
+    activity: string;
     contact: string;
     privacy: string;
     contributing: string;
@@ -441,7 +441,7 @@ const en: Dict = {
     project: "Project",
     person: "Kaito Soeno",
     report: "October report",
-    portfolio: "Portfolio",
+    activity: "Activity",
     contact: "Contact",
     privacy: "Privacy",
     contributing: "Contributing",
@@ -748,7 +748,7 @@ const ja: Dict = {
     project: "プロジェクト",
     person: "Kaito Soeno",
     report: "10 月のレポート",
-    portfolio: "作品",
+    activity: "活動",
     contact: "お問い合わせ",
     privacy: "プライバシー",
     contributing: "コントリビューション",

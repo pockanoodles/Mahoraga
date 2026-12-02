@@ -2,7 +2,7 @@
 // inside it because it is a document, not interface strings, and it changes on
 // its own schedule. It restates DATAFLOW.md (at the repository root) for
 // visitors, so a change to what Mahoraga sends belongs in both places, and
-// UPDATED moves with it. kaitosoeno.com/privacy covers the portfolio's contact
+// UPDATED moves with it. kaitosoeno.com/privacy covers the main site's contact
 // form and links here.
 //
 // Japanese is authored, not translated line by line.

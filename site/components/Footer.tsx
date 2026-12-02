@@ -75,7 +75,7 @@ export function Footer({ t, locale, page }: { t: Dict; locale: Locale; page: Pag
           <h2>{t.footer.person}</h2>
           <ul>
             <li>
-              <a href={ja ? "/ja/portfolio" : "/portfolio"}>{t.footer.portfolio}</a>
+              <a href={ja ? "/ja/activity" : "/activity"}>{t.footer.activity}</a>
             </li>
             <li>
               <a href={ja ? "/ja" : "/"}>{t.footer.contact}</a>

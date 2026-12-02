@@ -2610,8 +2610,8 @@ html.js .reveal:not([data-shown]) .sgrid__sq[data-change] {
   line-height: 1.7;
 }
 
-/* ── Arriving from kaitosoeno.com/portfolio (components/ViewTransition.tsx) ──
-   The portfolio's row grows into this page's ground, its hairline the edge of
+/* ── Arriving from kaitosoeno.com/activity (components/ViewTransition.tsx) ──
+   The activity index's row grows into this page's ground, its hairline the edge of
    the growing field, and the name rises into the wordmark as it turns into
    this face. The curve and lengths are kaitosoeno.com's, so the move reads as
    the site's, not this page's. */
@@ -2634,14 +2634,14 @@ html.js .reveal:not([data-shown]) .sgrid__sq[data-change] {
   background: var(--mh-stage);
   pointer-events: none;
 }
-/* Named only for the move to and from the portfolio; every other page switch
+/* Named only for the move to and from the activity index; every other page switch
    is the pill script's plain one (/site/menu.js), which names the pill. */
 html:is([data-vt="in"], [data-vt="out"]) .vt-surface {
   view-transition-name: vt-surface;
 }
 html:is([data-vt="in"], [data-vt="out"]) .lnav__brand span {
   view-transition-name: vt-name;
-  /* Trimmed to the caps, as the portfolio's names are, so the two boxes the
+  /* Trimmed to the caps, as the activity index's names are, so the two boxes the
      name moves between are both the letters and nothing else. */
   text-box: trim-both cap alphabetic;
 }
@@ -2656,7 +2656,7 @@ html[data-vt="in"]::view-transition-group(*) {
 }
 /* Named layers paint above the page, so the page is moved over the field
    once the field is nearly full and fades in on top of it, on the same ground.
-   Until then it sits beneath, where the portfolio dissolves around the row. */
+   Until then it sits beneath, where the activity index dissolves around the row. */
 html[data-vt="in"]::view-transition-group(root) {
   animation: vt-root-over var(--vt-move) linear both;
 }

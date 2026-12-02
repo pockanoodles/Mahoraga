@@ -5,7 +5,7 @@
 # injects its analytics beacon. /mahoraga/privacy/ says these pages run no
 # analytics, so the response enforces that instead of a dashboard toggle.
 #
-# The security headers match the portfolio's (personal-website public/_headers),
+# The security headers match the main site's (personal-website public/_headers),
 # minus Turnstile, since this page loads nothing from anyone else. script-src
 # needs 'unsafe-inline' because a static export inlines the router payload in
 # <script> tags whose hashes change every build, and so does the view

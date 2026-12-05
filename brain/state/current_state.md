@@ -1,4 +1,32 @@
-# Current State — 2026-11-09
+# Current State — 2026-12-05
+
+## 2026-12-05: the protocol, version 1, and a month's plan
+
+Mahoraga sat untouched from 11-09 to 12-05. Kaito asked how it stands in the field and said
+the method of comparison is the product. ADR `2026-12-05-machine-class-protocol.md` and
+`PROTOCOL.md` (PR `docs/protocol-v1`) make the rules one versioned file: rows by machine
+class (16, 32, 64 GB), a 90-minute budget, the best frozen configuration with the same agent
+as the decomposition, a middle column of open weights at full size (the first positive
+control), levels by fix size (20 or fewer, 21 to 80, 81 to 250 lines), the models that
+answered, and batches cut by rule.
+
+Facts from 12-05:
+- **All 141 published cloud attempts were answered by their tier's pinned model alone**
+  (read from the transcripts on the OptiPlex). PR `feat/served-model` records it from now
+  on, refuses a cloud attempt answered by another model, and pins every Claude Code model
+  role on the cloud arm.
+- **The OptiPlex has mined 537 tasks**, 146 committed after June. Batch 2 is the 127 of
+  those not in the 47 (tomlkit 58, click 31, werkzeug 30, attrs and more-itertools 8). The
+  11-09 entry's per-repository list (click 59, more-itertools 63, …) sums to 243, so it gave
+  each repository's total, not its tasks after June.
+- **The site's build doesn't refuse an unconfirmed crossing**, though the 11-08 ADR says it
+  does. `PROTOCOL.md` lists it as pending.
+
+The month's plan is local (`docs/plans/2026-12-month.md`). Kaito's decisions: D1, the 16 GB
+class runs on the laptop (a probe night, then 6 to 8 nights for batch 2); D2, a vendor
+account for the middle column; D3, splitting the study into its own repository in week 4.
+
+# Earlier — 2026-11-09
 
 ## 2026-11-09 (morning): the capability test and the same-agent row are live
 

@@ -5,10 +5,18 @@
 Mahoraga sat untouched from 11-09 to 12-05. Kaito asked how it stands in the field and said
 the method of comparison is the product. ADR `2026-12-05-machine-class-protocol.md` and
 `PROTOCOL.md` (PR `docs/protocol-v1`) make the rules one versioned file: rows by machine
-class (16, 32, 64 GB), a 90-minute budget, the best frozen configuration with the same agent
-as the decomposition, a middle column of open weights at full size (the first positive
+class (16, 32, 64 GB), a 90-minute budget, one nominated configuration frozen before the
+tasks it is judged on, a middle column of open weights at full size (the first positive
 control), levels by fix size (20 or fewer, 21 to 80, 81 to 250 lines), the models that
-answered, and batches cut by rule.
+answered, batches cut by rule, and stricter conditions on a crossing.
+
+Codex read the draft (run 20261205-171708-44884, 13 findings, all kept): grading runs
+outside the sandbox, task clones are reused across attempts and arms, an arm's identity
+misses most of its configuration, rebuilding a task deletes its attempts, and the 11-08
+confirmation rule passed on a one-task batch. A scan of the OptiPlex clones found Opus's
+dangling `git stash` from 11-05 in the more-itertools `842a2b1` clone Sonnet and Haiku used
+on 11-08; no transcript ran a command that reaches it, so the published rows stand. The
+harness work in `PROTOCOL.md`'s table comes before batch 2.
 
 Facts from 12-05:
 - **All 141 published cloud attempts were answered by their tier's pinned model alone**

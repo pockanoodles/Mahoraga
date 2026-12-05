@@ -20,6 +20,7 @@ Claude Code driving the local model as well, local solved 34.
 <p align="center">
   <a href="https://github.com/pockanoodles/Mahoraga#the-map-so-far">The map</a> ·
   <a href="https://kaitosoeno.com/mahoraga/">The log</a> ·
+  <a href="https://github.com/pockanoodles/Mahoraga/blob/main/PROTOCOL.md">The protocol</a> ·
   <a href="https://github.com/pockanoodles/Mahoraga/blob/main/docs/report/2026-10-local-coding-ai.md">The report</a> ·
   <a href="https://github.com/pockanoodles/Mahoraga#replicate-it">Replicate it</a> ·
   <a href="https://github.com/pockanoodles/Mahoraga/blob/main/DATAFLOW.md">Data flow</a> ·
@@ -78,7 +79,8 @@ number linked to the attempts behind it, and the site's
 ## How a row is measured
 
 Leaderboards measure someone else's tasks on someone else's hardware, so every row here is
-built from real commits. One pipeline produces it (source, runner, grader, ledger, verdict),
+built from real commits. Every rule a row is measured under is in [the protocol](PROTOCOL.md),
+with the decision behind each rule and the code that enforces it. One pipeline produces it (source, runner, grader, ledger, verdict),
 and it is the same code you run to build your own row on your own repository and machine.
 
 1. **Mine.** Each task is one of your commits with the fix taken out and the tests left

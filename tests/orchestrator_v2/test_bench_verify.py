@@ -264,3 +264,35 @@ def test_committed_claims_still_match_their_artifacts():
     assert results, "claims manifest is empty"
     failures = [r for r in results if not r.ok]
     assert not failures, render_verification(results)
+
+
+# ── a cloud line another model answered ──────────────────────────────────────
+
+
+def _agentbench_claims(tmp_path: Path, **row) -> list:
+    line = {"repo": "attrs", "sha": "abc123def456", "arm": "claude:claude-opus-5-5",
+            "cond": "blind", "resolved": True, "rep": 0, "machine": "m",
+            "tier": "test-verified", "committed": "2026-05-01", "secs": 1.0,
+            "timed_out": False, "limit_s": 600, **row}
+    claim = {"id": "t", "description": "d", "kind": "agentbench",
+             "artifact": "experiments/run.jsonl",
+             "select": {"arm": line["arm"], "cond": "blind"},
+             "metrics": {"tasks": {"value": 1, "decimals": 0}}}
+    return verify_claims(_write(tmp_path, [line], {"claims": [claim]}))
+
+
+def test_a_cloud_line_another_model_answered_fails_verification(tmp_path):
+    [r] = _agentbench_claims(tmp_path, models=["claude-haiku-5", "claude-opus-5-5"])
+    assert not r.ok
+    assert "attrs abc123def" in r.error and "claude:claude-opus-5-5" in r.error
+    assert "claude-haiku-5" in r.error
+
+
+@pytest.mark.parametrize("row", [
+    {"models": ["claude-opus-5-5"]},  # the pinned model alone
+    {"arm": "claude:qwen3.5:latest@ctx=131072", "models": ["agentbench/served"]},  # a local arm
+    {},  # recorded before the field
+])
+def test_matching_local_and_older_lines_verify(tmp_path, row):
+    [r] = _agentbench_claims(tmp_path, **row)
+    assert r.ok, r.error

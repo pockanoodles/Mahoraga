@@ -705,3 +705,43 @@ print(json.dumps({{"type": "probe", "ollama": reach(u.hostname, u.port),
     assert run.extra["egress_refused"] == 1 and run.extra["search_mismatches"] == 0
     [asked] = [json.loads(line) for line in run.log.splitlines() if line.startswith('{"type": "egress"')]
     assert asked["host"] == "raw.githubusercontent.com" and not asked["allowed"]
+
+
+# ── which model answered ──────────────────────────────────────────────────────
+
+
+def test_the_models_that_answered_come_from_every_assistant_event_and_the_result():
+    events = "\n".join([
+        _ev(type="assistant", message={"id": "m1", "model": "claude-opus-5-5", "content": []}),
+        _ev(type="assistant", message={"id": "m2", "model": "claude-opus-5-5", "content": []}),
+        _ev(type="assistant", message={"id": "m3", "model": "<synthetic>", "content": []}),
+        _ev(type="result", subtype="success", is_error=False, num_turns=1,
+            modelUsage={"claude-haiku-5": {}, "claude-opus-5-5": {}}),
+    ])
+    assert parse_claude_events(events).models == ["claude-haiku-5", "claude-opus-5-5"]
+    assert parse_claude_events(_CLAUDE_EVENTS).models == []  # it said nothing, and none answered
+
+
+def test_an_agent_that_does_not_say_leaves_the_models_unknown():
+    from backend.orchestrator.agentbench.agents import AgentRun
+
+    assert AgentRun(log="", secs=0, timed_out=False).models is None
+
+
+def test_a_cloud_attempt_another_model_answered_is_degraded_not_scored():
+    from backend.orchestrator.agentbench.agents import AgentRun, foreign_models
+    from backend.orchestrator.agentbench.runner import WRONG_MODEL, _degraded
+
+    arm = "claude:claude-opus-5-5"
+    swapped = AgentRun(log="", secs=0, timed_out=False, models=["claude-haiku-5", "claude-opus-5-5"])
+    assert _degraded(None, swapped, edited=True, arm=arm) == [f"{WRONG_MODEL}: claude-haiku-5"]
+    for models in (["claude-opus-5-5"], None):
+        run = AgentRun(log="", secs=0, timed_out=False, models=models)
+        assert _degraded(None, run, edited=True, arm=arm) == []
+    assert foreign_models("claude:qwen3.5:latest@ctx=131072", ["qwen3.5:latest", "x"]) == []
+
+
+def test_a_cloud_attempt_pins_every_model_role(tmp_path):
+    env = ClaudeCodeAgent("claude-opus-5-5")._env(tmp_path, "tok", "http://127.0.0.1:1")
+    for role in agents._CLAUDE_MODEL_ROLES:
+        assert env[role] == "claude-opus-5-5"

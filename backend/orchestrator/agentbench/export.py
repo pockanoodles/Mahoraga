@@ -77,6 +77,8 @@ def rows(bench: Bench, arms: Iterable[str] = (), conds: Iterable[str] = ()) -> l
             "machine": machine_label(m) if m else "unrecorded",
             "digest": ((m.get("models", {}).get("digests") or {}).get(model) or "")[:12],
             "harness": (m.get("harness", {}).get("commit") or "")[:9],
+            # Only when the agent said, so a line recorded before it has none.
+            **({"models": a.models} if a.models is not None else {}),
         })
     return sorted(out, key=lambda r: (r["arm"], r["cond"], r["sha"], r["rep"]))
 

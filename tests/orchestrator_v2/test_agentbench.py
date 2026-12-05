@@ -2353,3 +2353,15 @@ def test_the_queue_never_holds_a_cloud_arm(mined, repo, monkeypatch):
     r = CliRunner().invoke(agentbench_app, ["queue", "add", str(repo["path"]),
                                             "--arm", "claude:claude-sonnet-5-5"])
     assert r.exit_code == 1 and "not from the queue" in r.output
+
+
+def test_the_export_writes_models_only_when_the_agent_said(mined):
+    from backend.orchestrator.agentbench import export
+
+    run_matrix(mined, [FakeAgent("m", apply_gold)], ["blind"])
+    [a] = load_attempts(mined)
+    assert "models" not in export.rows(mined)[0]
+    with_models = dataclasses.replace(a, models=["claude-opus-5-5"])
+    runner_mod._artifact(mined, a.arm, a.cond, a.sha, a.rep, "json", None).write_text(
+        json.dumps(dataclasses.asdict(with_models)))
+    assert export.rows(mined)[0]["models"] == ["claude-opus-5-5"]

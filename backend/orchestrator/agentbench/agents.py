@@ -86,6 +86,9 @@ class AgentRun:
     # before the reset would end the same way.
     limited_until: float | None = None
     limit_window: str = ""
+    # Every model id that answered, sorted: what the CLI says it served, not
+    # what it was asked for. None for an agent whose output doesn't say.
+    models: list[str] | None = None
 
 
 class Agent(Protocol):
@@ -121,6 +124,16 @@ def is_cloud_arm(arm: str) -> bool:
     name, _, rest = arm.partition(":")
     cls = AGENTS.get(name)
     return cls is not None and not runs_local(cls, rest.partition("@")[0])
+
+
+def foreign_models(arm: str, models: list[str] | None) -> list[str]:
+    """The models that answered a cloud attempt besides its arm's pinned one.
+    Empty for a local arm, whose endpoint serves one tag, and for an attempt
+    that doesn't say what answered."""
+    if not models or not is_cloud_arm(arm):
+        return []
+    pinned = arm.partition(":")[2].split("@")[0]
+    return [m for m in models if m != pinned]
 
 
 def runs_local(cls, model: str) -> bool:
@@ -734,7 +747,10 @@ class ClaudeCodeAgent:
 
     def _env(self, home: Path, token: str, proxy_url: str) -> dict[str, str]:
         inherited = {k: os.environ[k] for k in _CLOUD_ENV_KEEP if k in os.environ}
-        return {**inherited, **_CLAUDE_QUIET, **self._home_env(home),
+        # Every role is the pinned model, as on a local arm, so a background
+        # call or a subagent can't be answered by another one.
+        return {**inherited, **_CLAUDE_QUIET, **{k: self.model for k in _CLAUDE_MODEL_ROLES},
+                **self._home_env(home),
                 "CLAUDE_CODE_OAUTH_TOKEN": token,
                 "HTTPS_PROXY": proxy_url, "HTTP_PROXY": proxy_url}
 
@@ -873,6 +889,7 @@ def parse_claude_events(out: str) -> AgentRun:
                    extra={"tool_calls": 0, "tool_errors": 0, "bash_calls": 0, "turns": 0,
                           "thinking_chars": 0})
     usage: dict[str, dict] = {}
+    models: set[str] = set()
     result: dict | None = None
     rejected: dict | None = None
     for line in out.splitlines():
@@ -884,6 +901,9 @@ def parse_claude_events(out: str) -> AgentRun:
             continue
         kind, msg = event.get("type"), event.get("message") or {}
         if kind == "assistant":
+            # "<synthetic>" tags the CLI's own error replies: no model answered.
+            if isinstance(msg.get("model"), str) and msg["model"] != "<synthetic>":
+                models.add(msg["model"])
             if msg.get("id"):
                 usage[msg["id"]] = msg.get("usage") or usage.get(msg["id"]) or {}
             for block in msg.get("content") or []:
@@ -907,6 +927,9 @@ def parse_claude_events(out: str) -> AgentRun:
         elif kind == "result":
             result = event
     run.llm_calls = len(usage)
+    by_model = (result or {}).get("modelUsage")
+    models.update(by_model if isinstance(by_model, dict) else ())
+    run.models = sorted(models)
     totals = (result or {}).get("usage") or {}
     per_call = list(usage.values())
 

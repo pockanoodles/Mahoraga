@@ -27,7 +27,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable
 
-from .agents import DEFAULT_NUM_CTX, Agent, AgentRun
+from .agents import DEFAULT_NUM_CTX, Agent, AgentRun, foreign_models
 from .bank import Bench, SuiteConfig, Task, from_record
 from .grade import TEST_VERIFIED, Grader, TestGrader
 from .mine import is_test_path
@@ -79,6 +79,9 @@ class Attempt:
     # seconds; 0 = the agent didn't say) and which window ran out.
     limited_until: float | None = None
     limit_window: str = ""
+    # Every model that answered, when the agent says; None = it doesn't, or the
+    # attempt was recorded before this was kept.
+    models: list[str] | None = None
 
     @property
     def no_edit(self) -> bool:
@@ -174,6 +177,7 @@ def _reset(clone: Path, base: str) -> None:
 HARNESS_CRASH = "agent crashed"
 HARNESS_UNREADABLE = "agent couldn't read the reply"
 USAGE_LIMIT = "usage limit"
+WRONG_MODEL = "answered by another model"
 
 # How long a run waits for a cloud account's usage limit to reset: a
 # five-hour window and some slack. A weekly limit ends the run instead.
@@ -215,7 +219,7 @@ def _harness_failures(run: AgentRun, edited: bool) -> list[str]:
     return out
 
 
-def _degraded(watch: Watch | None, run: AgentRun, edited: bool) -> list[str]:
+def _degraded(watch: Watch | None, run: AgentRun, edited: bool, arm: str = "") -> list[str]:
     """Why this attempt did not measure the agent; empty = it counts. A slow
     machine counts against an attempt only through what slowness does: a
     timeout, or requests that failed."""
@@ -226,6 +230,11 @@ def _degraded(watch: Watch | None, run: AgentRun, edited: bool) -> list[str]:
     if run.limited_until is not None:
         # The account ran out, not the agent: no harness failure to count.
         return out + [f"{USAGE_LIMIT}: {describe_limit(run.limit_window, run.limited_until)}"]
+    substituted = foreign_models(arm, run.models)
+    if substituted:
+        # A cloud arm is its pinned model: an attempt another one answered
+        # measured something else, so it is kept apart and retried.
+        out.append(f"{WRONG_MODEL}: {', '.join(substituted)}")
     return out + _harness_failures(run, edited)
 
 
@@ -308,10 +317,11 @@ def run_attempt(bench: Bench, config: SuiteConfig, task: Task, agent: Agent,
         secs=run.secs, timed_out=run.timed_out, llm_calls=run.llm_calls,
         tokens_sent=run.tokens_sent, tokens_recv=run.tokens_recv, extra=run.extra,
         rep=rep,
-        degraded=_degraded(watch, run, edited=bool(set(edited) - set(touched_tests))),
+        degraded=_degraded(watch, run, edited=bool(set(edited) - set(touched_tests)), arm=arm),
         conditions=watch.conditions if watch else {},
         tier=g.tier, run_id=run_id, request_errors=run.request_errors,
         cost_usd=run.cost_usd, limited_until=run.limited_until, limit_window=run.limit_window,
+        models=run.models,
     )
     if attempt.degraded:
         attempt.conditions["at"] = time.strftime("%Y-%m-%dT%H:%M:%S")

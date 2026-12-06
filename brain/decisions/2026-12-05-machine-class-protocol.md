@@ -101,8 +101,11 @@ scan showed tasks that revert an earlier commit can be solved by reading that co
    driving a local model stays as a controlled comparison where the model is held fixed,
    which is what can pin part of a gap on the harness.
 4. **Each row adds a middle column: open weights at full size.** The model is the top
-   open-weight model on Artificial Analysis's index, on the day a batch is cut, whose own
-   vendor serves an Anthropic-compatible endpoint, with ties broken by SWE-rebench. It runs
+   open-weight model on Artificial Analysis's index, on the day a batch is cut, whose
+   weights can be downloaded that day and whose own vendor serves an Anthropic-compatible
+   endpoint, with ties broken by SWE-rebench. (Index v5 lists Kimi K3.1 Pro as the top open
+   model at 46 before its weights are out. Among models with downloadable weights, DeepSeek
+   V4.1 Flash and GLM-5.3 lead at 32.) It runs
    under the tiers' Claude Code version and flags, through the same egress proxy. The three
    columns are comparisons between whole systems. Pinning a gap on the weights, the
    hardware or the harness takes a comparison that changes one thing. The middle column is
@@ -173,8 +176,9 @@ scan showed tasks that revert an earlier commit can be solved by reading that co
 - Harness work comes before batch 2: a fresh copy and home per attempt, sandboxed grading,
   configuration ids, task versions, batch admission, the primary attempt, and the crossing
   check. No crossing can print until those guards exist.
-- The 16 GB class needs the laptop to run batch 2 under a nominee frozen before the cut. The
-  middle column needs a vendor account. Both are Kaito's to grant. The 64 GB class's best
+- The 16 GB class runs batch 2 on the laptop under a nominee frozen before the cut (Kaito
+  agreed on 12-05). The middle column needs a vendor account, opened once the rule names the
+  model on the day of the cut. The 64 GB class's best
   nominee needs Studio time, so it waits for Adly.
 - `docs/specs/research-protocol.md` is the April protocol for the router's research
   questions, and `brain/state/findings.md` scores against it. It belongs to the app, so it

@@ -143,9 +143,11 @@ at a pinned version (2.1.318 for the monthly pass) with
 
 The model is chosen by rule on the day a batch is cut: the top open-weight model on
 Artificial Analysis's index that its own vendor serves through an Anthropic-compatible
-endpoint, with ties broken by SWE-rebench. A model with no such endpoint is passed over for
-the next one, and the passing over is recorded. It runs under the tiers' Claude Code
-version and flags.
+endpoint, with ties broken by SWE-rebench. Open weight means the weights can be downloaded
+that day: the index lists some models as open before their weights are out, and those are
+passed over. A model with no such endpoint is passed over for the next one. Every model
+passed over, and the version of the index used, is recorded. It runs under the tiers'
+Claude Code version and flags.
 
 ### 3.5 Isolation
 

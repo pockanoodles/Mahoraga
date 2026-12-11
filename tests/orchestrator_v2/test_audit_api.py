@@ -23,7 +23,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.orchestrator.agentbench import manifest, ollama
+from backend.orchestrator.agentbench import bank, manifest, ollama
 from backend.orchestrator.agentbench.bank import (
     Bench, SuiteConfig, Task, bench_root, find_benches,
 )
@@ -217,7 +217,7 @@ def test_bench_root_follows_the_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("MAHORAGA_AGENTBENCH_ROOT", str(tmp_path / "elsewhere"))
     assert bench_root() == tmp_path / "elsewhere"
     monkeypatch.delenv("MAHORAGA_AGENTBENCH_ROOT")
-    assert bench_root() == Path.home() / ".mahoraga-v2" / "agentbench"
+    assert bench_root() == bank.DEFAULT_ROOT  # under the session home, not ~/.mahoraga-v2
 
 
 def test_found_benches_are_the_directories_holding_a_config_or_tasks(root):

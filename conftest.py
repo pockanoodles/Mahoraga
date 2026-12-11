@@ -1,11 +1,14 @@
 import os
+import tempfile
 
 import pytest
+
+_SESSION_HOME = tempfile.mkdtemp(prefix="mahoraga-test-home-")
 
 # Modules resolve their state paths when they load, and collection loads them
 # before any fixture runs, so a developer's own MAHORAGA_HOME has to go before
 # that, or those paths stay on their real directory for the whole session.
-os.environ.pop("MAHORAGA_HOME", None)
+os.environ["MAHORAGA_HOME"] = _SESSION_HOME
 
 
 @pytest.fixture(autouse=True)
@@ -46,7 +49,8 @@ def _local_ollama_url(monkeypatch):
 @pytest.fixture(autouse=True)
 def _default_state_home(monkeypatch):
     """paths.home() reads MAHORAGA_HOME, so a developer's own setting must not
-    send a test's state into their real directory. Tests of the variable set it."""
+    send a test's state into their real directory. Tests of the variable set it.
+    Paths resolved at import time already sit under the session temp directory."""
     monkeypatch.delenv("MAHORAGA_HOME", raising=False)
 
 

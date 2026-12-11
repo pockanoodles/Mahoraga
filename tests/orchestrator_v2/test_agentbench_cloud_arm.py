@@ -540,6 +540,7 @@ def test_a_local_claude_attempt_reaches_ollama_and_nothing_else(fake_local_claud
 # ── end to end, in the real sandbox ───────────────────────────────────────────
 
 
+@pytest.mark.needs_sandbox_exec
 @pytest.mark.skipif(not has_sandbox(), reason="needs sandbox-exec or bubblewrap")
 def test_inside_the_sandbox_only_the_proxy_leads_out(tmp_path, monkeypatch):
     """A stand-in `claude` that tries the proxy to an allowed host, the proxy to
@@ -603,6 +604,7 @@ print(json.dumps({{"type": "result", "is_error": False, "num_turns": 1, "total_c
     assert run.cost_usd == 0.01 and run.crashed == ""
 
 
+@pytest.mark.needs_sandbox_exec
 @pytest.mark.skipif(not has_sandbox(), reason="needs sandbox-exec or bubblewrap")
 def test_inside_the_sandbox_a_local_claude_reaches_only_ollama(tmp_path, monkeypatch):
     """A stand-in `claude` that tries Ollama at ANTHROPIC_BASE_URL, another
@@ -663,6 +665,7 @@ print(json.dumps({{"type": "result", "is_error": False, "num_turns": 1, "total_c
     assert (asked["host"], asked["port"], asked["allowed"]) == ("statsig.anthropic.com", 443, False)
 
 
+@pytest.mark.needs_sandbox_exec
 @pytest.mark.skipif(not has_sandbox(), reason="needs sandbox-exec or bubblewrap")
 def test_inside_the_sandbox_aider_s_tries_to_leave_are_named(tmp_path, monkeypatch):
     """A stand-in `aider` that asks the proxy for litellm's price list, tries

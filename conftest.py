@@ -48,3 +48,33 @@ def _default_state_home(monkeypatch):
     """paths.home() reads MAHORAGA_HOME, so a developer's own setting must not
     send a test's state into their real directory. Tests of the variable set it."""
     monkeypatch.delenv("MAHORAGA_HOME", raising=False)
+
+
+_SANDBOX_PROBE = ["sandbox-exec", "-p", "(version 1)(allow default)", "true"]
+_sandbox_skip_reason = None  # None: not probed yet; "": works; else why not
+
+
+def _probe_sandbox_exec() -> str:
+    """Empty when sandbox-exec can apply a profile here, else the reason it can't.
+    macOS refuses sandbox_apply from inside any sandbox (ops' builder sandbox)."""
+    import subprocess
+    try:
+        done = subprocess.run(_SANDBOX_PROBE, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return f"sandbox-exec unavailable: {exc}"
+    if done.returncode == 0:
+        return ""
+    return f"sandbox-exec can't apply here: {(done.stderr or '').strip() or f'exit {done.returncode}'}"
+
+
+def pytest_collection_modifyitems(config, items):
+    global _sandbox_skip_reason
+    marked = [i for i in items if i.get_closest_marker("needs_sandbox_exec")]
+    if not marked:
+        return
+    if _sandbox_skip_reason is None:
+        _sandbox_skip_reason = _probe_sandbox_exec()
+    if _sandbox_skip_reason:
+        skip = pytest.mark.skip(reason=_sandbox_skip_reason)
+        for item in marked:
+            item.add_marker(skip)

@@ -742,6 +742,7 @@ def test_aider_request_errors_count_one_per_failed_request():
     assert aider_request_errors("Applied edit to m.py\nTokens: 2.6k sent, 206 received.") == 0
 
 
+@pytest.mark.needs_sandbox_exec
 def test_an_agent_that_asks_a_question_gets_eof_not_a_hang(tmp_path):
     ask = [sys.executable, "-c", "import sys; print('answer=' + repr(sys.stdin.readline()))"]
     out, timed_out, _ = _launch(ask, tmp_path, {"PATH": "/usr/bin:/bin"}, timeout=10)
@@ -1261,6 +1262,7 @@ def test_opencode_arm():
         parse_arm("opencode:qwen3-coder:480b-cloud")
 
 
+@pytest.mark.needs_sandbox_exec
 def test_an_agent_timeout_kills_its_children(tmp_path):
     from backend.orchestrator.agentbench.agents import _launch
     # Found by a command line nothing else has: under bubblewrap the child has
@@ -1279,6 +1281,7 @@ _macos_sandbox = pytest.mark.skipif(
     reason="sandbox-exec is macOS only")
 
 
+@pytest.mark.needs_sandbox_exec
 def test_the_agent_sees_its_checkout_as_pwd(tmp_path):
     from backend.orchestrator.agentbench.agents import _launch
     out, _, _ = _launch(["sh", "-c", "echo $PWD"], tmp_path,
@@ -1286,6 +1289,7 @@ def test_the_agent_sees_its_checkout_as_pwd(tmp_path):
     assert out.strip() == str(tmp_path)
 
 
+@pytest.mark.needs_sandbox_exec
 @_macos_sandbox
 def test_the_sandbox_confines_writes_to_the_checkout(tmp_path):
     from backend.orchestrator.agentbench.agents import _launch
@@ -1301,6 +1305,7 @@ def test_the_sandbox_confines_writes_to_the_checkout(tmp_path):
     assert not (Path.home() / ".agentbench-sandbox-probe").exists()
 
 
+@pytest.mark.needs_sandbox_exec
 @_macos_sandbox
 def test_the_sandbox_allows_localhost_only(tmp_path):
     from backend.orchestrator.agentbench.agents import _launch
@@ -1317,6 +1322,7 @@ def test_the_sandbox_allows_localhost_only(tmp_path):
     assert external == "blocked"   # denied before it left the machine
 
 
+@pytest.mark.needs_sandbox_exec
 @pytest.mark.skipif(sys.platform != "darwin", reason="sandbox-exec is macOS-only")
 def test_the_agent_cannot_read_the_source_repo(tmp_path):
     from backend.orchestrator.agentbench.agents import _launch
@@ -1742,6 +1748,7 @@ def test_the_worker_runs_on_the_machine_s_terms(mined, tmp_path):
 # ── Isolation canary ──────────────────────────────────────────────────────────
 
 
+@pytest.mark.needs_sandbox_exec
 @pytest.mark.skipif(sys.platform != "darwin", reason="sandbox-exec is macOS-only")
 def test_the_canary_passes_on_a_sealed_sandboxed_bench(mined, config):
     from backend.orchestrator.agentbench import isolation

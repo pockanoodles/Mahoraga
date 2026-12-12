@@ -690,6 +690,7 @@ def test_aider_tool_calls_are_counted_from_the_chat():
     assert aider_tool_calls("Applied edit to m.py\nTokens: 2.6k sent, 206 received.") == 0
 
 
+@pytest.mark.needs_loopback
 def test_aider_reads_cap_hits_and_tool_calls_from_its_log(tmp_path, monkeypatch):
     log = ("Tokens: 7.2k sent, 8.2k received.\n<tool_call>\n"
            "Tokens: 9.1k sent, 1.6k received.\n")
@@ -701,6 +702,7 @@ def test_aider_reads_cap_hits_and_tool_calls_from_its_log(tmp_path, monkeypatch)
     assert run.unreadable == "1 tool calls, which aider can't run"
 
 
+@pytest.mark.needs_loopback
 def test_aider_requests_may_take_the_whole_attempt(tmp_path, monkeypatch):
     seen = {}
 

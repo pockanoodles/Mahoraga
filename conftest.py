@@ -71,8 +71,30 @@ def _probe_sandbox_exec() -> str:
     return f"sandbox-exec can't apply here: {(done.stderr or '').strip() or f'exit {done.returncode}'}"
 
 
+_loopback_skip_reason = None  # None: not probed yet; "": works; else why not
+
+
+def _probe_loopback() -> str:
+    """Empty when a socket can bind 127.0.0.1, else the bind error."""
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+    except OSError as exc:
+        return f"can't bind a loopback port: {exc}"
+    return ""
+
+
 def pytest_collection_modifyitems(config, items):
-    global _sandbox_skip_reason
+    global _sandbox_skip_reason, _loopback_skip_reason
+    marked = [i for i in items if i.get_closest_marker("needs_loopback")]
+    if marked:
+        if _loopback_skip_reason is None:
+            _loopback_skip_reason = _probe_loopback()
+        if _loopback_skip_reason:
+            skip = pytest.mark.skip(reason=_loopback_skip_reason)
+            for item in marked:
+                item.add_marker(skip)
     marked = [i for i in items if i.get_closest_marker("needs_sandbox_exec")]
     if not marked:
         return

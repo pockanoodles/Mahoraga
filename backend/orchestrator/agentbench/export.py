@@ -69,7 +69,7 @@ def rows(bench: Bench, arms: Iterable[str] = (), conds: Iterable[str] = ()) -> l
         out.append({
             "repo": bench.name, "sha": a.sha, "committed": tasks[a.sha].committed,
             "arm": a.arm, "cond": a.cond, "rep": a.rep,
-            "resolved": a.resolved, "secs": a.secs, "tier": a.tier,
+            "resolved": a.resolved, "secs": a.secs, "tier": a.tier, "grading": a.grading,
             "timed_out": a.timed_out, "limit_s": limit_of(m),
             "request_errors": request_errors(bench, a),
             "cost_usd": a.cost_usd,

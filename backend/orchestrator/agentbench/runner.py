@@ -31,7 +31,7 @@ from .agents import DEFAULT_NUM_CTX, Agent, AgentRun
 from .bank import Bench, SuiteConfig, Task, from_record
 from .grade import TEST_VERIFIED, Grader, TestGrader
 from .mine import bring_current, confinement, is_test_path, restore_git, suite_env  # noqa: F401 (re-exported)
-from .proc import GRADING, git, suite_python
+from .proc import git, grading, grading_label, suite_python
 
 if TYPE_CHECKING:
     from .guard import Guard, Watch
@@ -79,9 +79,9 @@ class Attempt:
     # seconds; 0 = the agent didn't say) and which window ran out.
     limited_until: float | None = None
     limit_window: str = ""
-    # The grading rules (`proc.GRADING`) it was graded under; 0 = before the
-    # grading sandbox. A verdict never pools two.
-    grading: int = 0
+    # The grading rules (`proc.grading()`) it was graded under; "" = before
+    # the grading sandbox. A verdict never pools two.
+    grading: str = ""
 
     @property
     def no_edit(self) -> bool:
@@ -241,9 +241,9 @@ def run_attempt(bench: Bench, config: SuiteConfig, task: Task, agent: Agent,
                 run_id: str = "") -> Attempt:
     if cond not in CONDITIONS:
         raise ValueError(f"condition must be one of {CONDITIONS}")
-    if task.graded != GRADING:
-        raise ValueError(f"{task.sha[:12]} was gated under grading v{task.graded}, not "
-                         f"v{GRADING}: bring it current first (run_matrix does)")
+    if task.graded != grading():
+        raise ValueError(f"{task.sha[:12]} was gated under grading {grading_label(task.graded)}, "
+                         f"not {grading()}: bring it current first (run_matrix does)")
     clone = bench.clone(task.sha)
     _reset(clone, task.base)
     test_cmd = ([suite_python(config.python), "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider",
@@ -287,7 +287,7 @@ def run_attempt(bench: Bench, config: SuiteConfig, task: Task, agent: Agent,
         conditions=watch.conditions if watch else {},
         tier=g.tier, run_id=run_id, request_errors=run.request_errors,
         cost_usd=run.cost_usd, limited_until=run.limited_until, limit_window=run.limit_window,
-        grading=GRADING,
+        grading=grading(),
     )
     if attempt.degraded:
         attempt.conditions["at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
@@ -310,7 +310,7 @@ def open_cells(bench: Bench, agents: Iterable[Agent], conds: Iterable[str],
     tasks = [t for t in bench.load_tasks() if not only or t.sha in only]
     cells = [(arm_name(a), c, t.sha, r) for r in range(repeats) for a in agents
              for c in conds for t in tasks]
-    stale = {t.sha for t in tasks if t.graded != GRADING}  # its attempts will be set apart
+    stale = {t.sha for t in tasks if t.graded != grading()}  # its attempts will be set apart
     left = sum(sha in stale or not _artifact(bench, arm, c, sha, r, "json").exists()
                for arm, c, sha, r in cells)
     return left, len(cells)
@@ -393,7 +393,7 @@ def run_matrix(bench: Bench, agents: Iterable[Agent], conds: Iterable[str],
                         break
                     if task.sha in set_aside:
                         continue
-                    if task.graded != GRADING:
+                    if task.graded != grading():
                         if deadline is not None and time.time() >= deadline:
                             return done
                         if why := bring_current(bench, config, task):

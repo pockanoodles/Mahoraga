@@ -350,6 +350,39 @@ def test_a_cloud_attempt_on_a_task_local_never_ran_needs_no_cost(tmp_path):
     assert (side.tasks, side.resolved) == (2, 2)
 
 
+def _regrade(b, sha, grading):
+    for f in b.attempts.glob(f"{sha}_*.json"):
+        f.write_text(json.dumps({**json.loads(f.read_text()), "grading": grading}))
+
+
+def test_cloud_evidence_checks_the_grading_only_on_the_tasks_it_reads(tmp_path):
+    from backend.orchestrator.audit.evidence import cloud_from_benches
+
+    b = _bench(tmp_path, "one", {"s1": [True], "s2": [False], "s3": []}, cond="blind")
+    _attempts(b, {"s1": [True], "s2": [True]}, "claude:m", "blind", cost=0.2)
+    _attempts(b, {"s3": [True]}, "claude:m", "blind", cost=0.2)
+    _regrade(b, "s3", "v1")  # cloud-only, graded under other rules: not read, not checked
+    assert cloud_from_benches([b], "fake:m", "claude:m", "blind").tasks == 2
+    _regrade(b, "s2", "v1")  # read by the verdict: refused
+    with pytest.raises(ValueError, match="grading v0, v1"):
+        cloud_from_benches([b], "fake:m", "claude:m", "blind")
+
+
+def test_exported_rows_never_pool_two_gradings():
+    from backend.orchestrator.audit.claims import evidence, metrics
+
+    rows = [_row("a", True), {**_row("b", False), "grading": "v1"}]
+    with pytest.raises(ValueError, match="grading v0, v1"):
+        evidence(rows)
+    laptop = [{**_row(f"s{i}", True), "grading": "v1"} for i in range(3)]
+    cloud = [{**_row(f"s{i}", True, arm="claude:m", machine="OptiPlex 7070, 15 GB"),
+              "cost_usd": 0.1} for i in range(3)]  # exported before grading was: v0
+    claim = {"select": {"arm": "x:m", "cond": "blind"},
+             "versus": {"select": {"arm": "claude:m", "cond": "blind"}}}
+    with pytest.raises(ValueError, match="grading v0, v1"):
+        metrics(laptop, claim, versus_rows=cloud)
+
+
 def test_a_claim_priced_by_its_versus_slice_uses_the_cloud_cost():
     from backend.orchestrator.audit.claims import metrics, priced
 

@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from .bank import Bench, Task, SuiteConfig
-from .proc import CRASH, GRADING, git, located, passing, run_pytest
+from .proc import CRASH, git, grading, grading_label, located, passing, run_pytest
 
 
 def is_test_path(path: str) -> bool:
@@ -267,7 +267,7 @@ def build_task(bench: Bench, config: SuiteConfig, sha: str, runs: int = 1) -> Ta
         sha=sha, base=base, subject=subject, body=body, committed=committed,
         gold_src=gold_src, gold_lines=gold_lines, test_files=tests, f2p=f2p, p2p=p2p,
         gate_runs=runs, flaky=sorted(flaky), gold_fails=sorted(gold_fails),
-        graded=GRADING,
+        graded=grading(),
     )
 
 
@@ -275,7 +275,7 @@ def bring_current(bench: Bench, config: SuiteConfig, task: Task) -> str | None:
     """Make a task gated under older grading rules gradable under today's.
 
     Its gates run again under today's rules (`recheck`). Its attempts, graded
-    under the old rules, move to `attempts/graded-v<old>/` either way: kept,
+    under the old rules, move to `attempts/graded-<old>/` (graded-v0 for none) either way: kept,
     never pooled with attempts graded under today's, and their cells open
     again. If the gates still hold, the task is stamped current and None is
     returned; if not, it leaves the bench for `dropped` with the reason, which
@@ -286,14 +286,14 @@ def bring_current(bench: Bench, config: SuiteConfig, task: Task) -> str | None:
     if why is None:
         for t in tasks:
             if t.sha == task.sha:
-                t.graded = GRADING
-        task.graded = GRADING
+                t.graded = grading()
+        task.graded = grading()
         bench.save_tasks(tasks)
         return None
     bench.save_tasks([t for t in tasks if t.sha != task.sha])
     dropped = (json.loads(bench.dropped_path.read_text())
                if bench.dropped_path.exists() else {})
-    dropped[task.sha] = f"re-checked under grading v{GRADING}: {why}"
+    dropped[task.sha] = f"re-checked under grading {grading()}: {why}"
     bench.dropped_path.write_text(json.dumps(dropped, indent=1))
     return why
 
@@ -354,8 +354,8 @@ def recheck(bench: Bench, config: SuiteConfig, task: Task) -> str | None:
 
 def set_apart(bench: Bench, task: Task) -> None:
     """Move a task's attempts, counted and degraded, under
-    `attempts/graded-v<its grading>/`: kept, and out of every count."""
-    to = bench.attempts / f"graded-v{task.graded}"
+    `attempts/graded-<its grading>/`: kept, and out of every count."""
+    to = bench.attempts / f"graded-{grading_label(task.graded)}"
     for src in (bench.attempts, bench.attempts / "degraded"):
         for f in src.glob(f"*__{task.sha}__r*") if src.exists() else ():
             dest = to / f.relative_to(bench.attempts)

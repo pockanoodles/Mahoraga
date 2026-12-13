@@ -53,6 +53,7 @@ import statistics
 from collections import defaultdict
 from typing import Any, Optional
 
+from backend.orchestrator.agentbench.proc import one_grading
 from backend.orchestrator.agentbench.stats import mcnemar_exact, task_rate
 
 from .capability import capability
@@ -110,6 +111,7 @@ def evidence(rows: list[dict]) -> Evidence:
         raise ValueError(f"the rows come from {len(machines)} machines ({'; '.join(sorted(machines))})")
     if len(tiers) > 1:
         raise ValueError(f"the rows mix grading tiers {sorted(tiers)}")
+    one_grading("the rows", {r.get("grading", "") for r in rows})
     repos = sorted({r["repo"] for r in rows})
     return Evidence(rate=task_rate(per_task),
                     minutes_per_attempt=statistics.median(r["secs"] for r in rows) / 60,
@@ -153,6 +155,7 @@ def _matched(this: list[dict], other: list[dict]) -> list[tuple[dict, dict]]:
             out.append((rows_a[ka], rows_b[hits[0]]))
     if not out:
         raise ValueError("the two slices share no tasks")
+    one_grading("the paired slices", {r.get("grading", "") for pair in out for r in pair})
     return out
 
 

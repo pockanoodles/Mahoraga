@@ -598,7 +598,7 @@ def test_run_matrix_resumes(mined, repo):
 def _gated_under_old_rules(bench, **changes):
     tasks = bench.load_tasks()
     for t in tasks:
-        t.graded = 0
+        t.graded = ""
         for k, v in changes.items():
             setattr(t, k, v)
     bench.save_tasks(tasks)
@@ -608,7 +608,7 @@ def _gated_under_old_rules(bench, **changes):
 
 
 def test_an_old_task_is_rechecked_and_its_old_attempts_kept_apart(mined, repo):
-    from backend.orchestrator.agentbench.proc import GRADING
+    from backend.orchestrator.agentbench.proc import grading
     sha = repo["shas"]["mul"]
     agent = FakeAgent("m", apply_gold)
     run_matrix(mined, [agent], ["blind"])
@@ -618,12 +618,12 @@ def test_an_old_task_is_rechecked_and_its_old_attempts_kept_apart(mined, repo):
         run_attempt(mined, mined.load_config(), old, agent, "blind")
     assert open_cells(mined, [agent], ["blind"]) == (1, 1)  # its old attempt doesn't fill it
     (new,) = run_matrix(mined, [agent], ["blind"])
-    assert new.resolved and new.grading == GRADING
-    assert [t.graded for t in mined.load_tasks()] == [GRADING]
+    assert new.resolved and new.grading == grading()
+    assert [t.graded for t in mined.load_tasks()] == [grading()]
     kept = mined.attempts / "graded-v0"
     assert sorted(p.name for p in kept.iterdir()) == [
         f"fake_m__blind__{sha}__r0.{ext}" for ext in ("json", "log", "patch")]
-    assert [a.grading for a in load_attempts(mined)] == [GRADING]
+    assert [a.grading for a in load_attempts(mined)] == [grading()]
 
 
 def test_an_old_task_whose_gates_no_longer_hold_is_set_aside(mined, repo):
@@ -643,12 +643,29 @@ def test_an_old_task_whose_gates_no_longer_hold_is_set_aside(mined, repo):
     assert load_attempts(mined) == []
 
 
+def test_a_task_gated_without_a_sandbox_is_checked_again_where_one_applies(
+        bench, config, repo, monkeypatch):
+    from backend.orchestrator.agentbench import agents as agents_mod
+    sha = repo["shas"]["mul"]
+    if not agents_mod.sandbox_applies():
+        pytest.skip("no OS sandbox applies here to come back to")
+    monkeypatch.setattr(agents_mod, "sandbox_applies", lambda: False)
+    mine(bench, config, [sha])
+    agent = FakeAgent("m", apply_gold)
+    (bare,) = run_matrix(bench, [agent], ["blind"])
+    assert bare.grading == "v1-bare" and [t.graded for t in bench.load_tasks()] == ["v1-bare"]
+    monkeypatch.undo()
+    (confined,) = run_matrix(bench, [agent], ["blind"])
+    assert confined.grading == "v1" and [t.graded for t in bench.load_tasks()] == ["v1"]
+    assert (bench.attempts / "graded-v1-bare" / f"fake_m__blind__{sha}__r0.json").exists()
+
+
 def test_a_verdict_never_pools_attempts_graded_under_different_rules(mined, repo):
     from backend.orchestrator.audit.evidence import from_benches
     agent = FakeAgent("m", apply_gold)
     run_matrix(mined, [agent], ["blind"], repeats=2)
     f = next(mined.attempts.glob("*__r0.json"))
-    f.write_text(json.dumps({**json.loads(f.read_text()), "grading": 0}))
+    f.write_text(json.dumps({**json.loads(f.read_text()), "grading": ""}))
     with pytest.raises(ValueError, match="grading v0, v1"):
         from_benches([mined], arm_name(agent), "blind")
 

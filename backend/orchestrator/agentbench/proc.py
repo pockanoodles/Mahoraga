@@ -24,12 +24,34 @@ def git(*args: str, cwd: Path, check: bool = True) -> str:
 _PASSED_ENV = ("PATH", "LANG", "LANGUAGE")
 
 
-# The rules graded code runs under. A task records the version its gates ran
-# under and an attempt the version it was graded under, so a change of rules
-# never mixes in one verdict. 0: before 2026-12-13, bare, with the harness's
-# environment and HOME. 1: confined (`confined`), allowlisted environment, a
-# fresh HOME per run.
-GRADING = 1
+# The rules graded code runs under. A task records the rules its gates ran
+# under and an attempt the rules it was graded under (`grading()`), so a change
+# of rules never mixes in one verdict. "" (shown as v0): before 2026-12-13,
+# bare, with the harness's environment and HOME. "v1": confined (`confined`),
+# allowlisted environment, a fresh HOME per run. "v1-bare": the same where no
+# OS sandbox applies, so the allowlist is the only isolation.
+GRADING = "v1"
+
+
+def grading() -> str:
+    """The rules graded code runs under here: `GRADING`, marked bare where no
+    OS sandbox applies. A task gated bare is checked again where one does."""
+    from .agents import sandbox_applies
+    return GRADING if sandbox_applies() else f"{GRADING}-bare"
+
+
+def grading_label(g: str) -> str:
+    return g or "v0"
+
+
+def one_grading(what: str, gradings: set[str]) -> None:
+    """Attempts graded under different rules (`grading()`) never
+    pool: the old rules let graded code reach the network, the harness's
+    environment and the source repo, and bare grading has no OS sandbox."""
+    if len(gradings) > 1:
+        raise ValueError(f"{what} mixes attempts graded under grading "
+                         f"{', '.join(sorted(map(grading_label, gradings)))}; the older tasks are "
+                         "re-checked and run again on the next run")
 
 
 def graded_env(home: Path) -> dict[str, str]:

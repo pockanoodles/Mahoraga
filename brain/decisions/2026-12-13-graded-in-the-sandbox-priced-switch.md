@@ -72,15 +72,18 @@ sandbox applies, where only the allowlist and the fresh HOME hold.
 - Benches mined before today were gated with the old environment, where a pass-to-pass
   test could need the network or a harness variable. Grading them under the new rules
   unchecked would count such a test against the model, and pool old-rule attempts with
-  new ones. So the rules carry a version (`proc.GRADING`, 1 from today; 0 before), each
-  task the version its gates ran under (`Task.graded`) and each attempt the version it
-  was graded under (`Attempt.grading`). `run_attempt` refuses a task gated under older
+  new ones. So the rules carry a label (`proc.grading()`: `v1` from today, `v1-bare` where
+  no OS sandbox applies, empty and shown as `v0` before), each task the rules its gates ran
+  under (`Task.graded`) and each attempt the rules it was graded under (`Attempt.grading`).
+  A task gated bare is checked again on a machine where the sandbox applies. `run_attempt` refuses a task gated under older
   rules. `run_matrix` brings it current first (`mine.bring_current`, Kaito's choice of
   2026-12-13 over refusing until a separate command ran, or shipping the gap): its gates
   run again under the new rules, and its attempts move to `attempts/graded-v0/`, kept and
   out of every count, which opens its cells again. If the real fix still holds, the task
   is stamped current; if not, it leaves for `dropped.json` with the reason. Evidence
-  refuses to pool attempts of two gradings, as it already refused two tiers, so a bench
+  refuses to pool attempts of two gradings, as it already refused two tiers (counting only
+  the tasks a verdict reads), and so do exported rows (`grading` is exported) and the claims
+  read off them, so a bench
   half re-run has no verdict until the night finishes it. Published rows are recorded
   attempts and don't change; a bench's live view loses its old attempts the first time
   anything new runs on it.
@@ -100,4 +103,7 @@ Tests: `test_graded_code_sees_none_of_the_harness_environment`,
 `test_an_old_task_is_rechecked_and_its_old_attempts_kept_apart`,
 `test_an_old_task_whose_gates_no_longer_hold_is_set_aside`,
 `test_a_verdict_never_pools_attempts_graded_under_different_rules`,
+`test_a_task_gated_without_a_sandbox_is_checked_again_where_one_applies`,
+`test_cloud_evidence_checks_the_grading_only_on_the_tasks_it_reads`,
+`test_exported_rows_never_pool_two_gradings`,
 `test_an_interpreter_linked_from_a_hidden_dir_still_grades`.

@@ -10,7 +10,7 @@ export type Locale = "en" | "ja";
 
 export interface Dict {
   meta: Record<"research" | "engine" | "install" | "privacy", { title: string; description: string }>;
-  nav: { research: string; engine: string; install: string; github: string; label: string; updated: (date: string) => string };
+  nav: { research: string; engine: string; install: string; github: string; label: string; cta: string; updated: (date: string) => string };
   // The statement takes the laptop's own rate, the break-even bar priced on
   // the laptop's tasks, and what each solved task saves, all from the claims. The price of privacy has no claim yet (R6),
   // so the hero shows a marked placeholder in its place, never a number.
@@ -22,6 +22,10 @@ export interface Dict {
     sub: string;
     privacyLabel: string;
     privacyPending: string;
+    // The best rate on the board, large, and how far it sits under break-even.
+    figureLabel: string;
+    /** points is the break-even less the rate: positive is below the line. */
+    figure: (points: number, bar: string) => string;
     cta: string;
     more: string;
   };
@@ -69,7 +73,29 @@ export interface Dict {
     row: (model: string, rate: string, k: number, n: number, lo: string, hi: string) => string;
     running: string;
     runningNote: (since: string) => string;
+    // How far a row sits under the break-even bar, in percentage points; the
+    // bar's own label names it.
+    delta: (points: number) => string;
   };
+  // The side panel every page shares: local's standing like an account's
+  // balance, each figure a claim's number, or a marked placeholder where the
+  // engine has none yet.
+  panel: {
+    title: string;
+    tag: (n: number) => string;
+    resolved: (k: number, n: number) => string;
+    breakeven: string;
+    gap: string;
+    lead: (points: number) => string;
+    perTask: (usd: string) => string;
+    privacy: string;
+    pending: string;
+    links: { log: string; map: string; report: string; feed: string };
+    collapse: string;
+    expand: string;
+  };
+  // The tabs under the bar: each page's own sections.
+  tabs: Record<"research" | "engine" | "install", { id: string; label: string }[]>;
   specimen: {
     title: string;
     lead: string;
@@ -197,9 +223,9 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const en: Dict = {
   meta: {
     research: {
-      title: "Mahoraga: where local AI has caught up with the cloud",
+      title: "Mahoraga: the price of going local",
       description:
-        "Mahoraga is a long-term study that measures local and cloud AI on the same real commits, grades them with each repository's own tests, and dates every result.",
+        "What does it cost to keep coding AI on your own machines? Mahoraga runs local and cloud AI on the same real commits and grades them with each repository's own tests. Then it puts a price on the difference.",
     },
     engine: {
       title: "Mahoraga: how each row is measured",
@@ -216,16 +242,18 @@ const en: Dict = {
       description: "What Mahoraga sends off your computer, where it goes, and how to stop it.",
     },
   },
-  nav: { research: "Research", engine: "Method", install: "Replicate", github: "GitHub", label: "Mahoraga", updated: (d) => `Updated ${d}` },
+  nav: { research: "Research", engine: "Method", install: "Replicate", github: "GitHub", label: "Mahoraga", cta: "Run it", updated: (d) => `Updated ${d}` },
   hero: {
     questionLabel: "The question",
     question: "What does it cost to keep coding AI on your own machines?",
-    eyebrow: "The price of going local, November 2026",
+    eyebrow: "The price of going local, measured November 2026",
     statement: ({ rate, bar, saved }) =>
       `On a 16 GB laptop, local solves ${rate} of real coding tasks. Each one it takes off a cloud agent saves only ${saved}, so it needs ${bar} to pay for itself.`,
     sub: "Mahoraga measures that price: local and cloud AI on the same real commits, each attempt graded by the repository's own tests, and every number here recomputed from committed data.",
     privacyLabel: "The price of privacy, per solved task",
-    privacyPending: "Placeholder: not measured yet. It arrives with the next export.",
+    privacyPending: "Placeholder: this hasn't been measured yet, and the number goes here once it is.",
+    figureLabel: "Real commits solved, 16 GB laptop",
+    figure: (p, bar) => (p > 0 ? `${p} pts below the ${bar} break-even` : p < 0 ? `${-p} pts above the ${bar} break-even` : `At the ${bar} break-even`),
     cta: "Read the log",
     more: "See the method",
   },
@@ -268,6 +296,41 @@ const en: Dict = {
     row: (model, rate, k, n, lo, hi) => `${model}: ${rate} resolved, ${k} of ${n} tasks, 95% interval ${lo} to ${hi}`,
     running: "Running",
     runningNote: (since) => `On the 16 GB laptop, since ${since}`,
+    delta: (p) => (p > 0 ? `${p} pts below` : p < 0 ? `${-p} pts above` : "at break-even"),
+  },
+  panel: {
+    title: "Local, 16 GB laptop",
+    tag: (n) => `${n} real commits`,
+    resolved: (k, n) => `${k} of ${n} solved`,
+    breakeven: "Break-even",
+    gap: "Opus lead",
+    lead: (p) => `${p > 0 ? "+" : ""}${p} pts`,
+    perTask: (usd) => `${usd} a task`,
+    privacy: "Price of privacy",
+    pending: "Placeholder",
+    links: { log: "Log", map: "The map", report: "Report", feed: "Feed" },
+    collapse: "Collapse the panel",
+    expand: "Show the panel",
+  },
+  tabs: {
+    research: [
+      { id: "overview", label: "Overview" },
+      { id: "map", label: "Map" },
+      { id: "task", label: "One task" },
+      { id: "settings", label: "Settings" },
+      { id: "log", label: "Log" },
+    ],
+    engine: [
+      { id: "engine", label: "Pipeline" },
+      { id: "settle", label: "Evidence" },
+      { id: "verdict", label: "Verdict" },
+      { id: "privacy", label: "Privacy" },
+    ],
+    install: [
+      { id: "run", label: "Run it" },
+      { id: "steps", label: "Steps" },
+      { id: "support", label: "Support" },
+    ],
   },
   specimen: {
     title: "Each task is a real commit with the fix taken out.",
@@ -473,9 +536,9 @@ const jaWord: Record<CurvePoint["call"], string> = { stay: "継続", split: "分
 const ja: Dict = {
   meta: {
     research: {
-      title: "Mahoraga：ローカルの AI はどこでクラウドに追いついたか",
+      title: "Mahoraga：ローカルにする代償",
       description:
-        "Mahoraga は、同じ実際のコミットでローカルとクラウドの AI を測り、各リポジトリ自身のテストで採点して、結果に日付をつけて記録する長期の研究です。",
+        "コーディング AI を自分のマシンで動かし続けるには、いくらかかるのか。Mahoraga は同じ実際のコミットでローカルとクラウドの AI を動かし、各リポジトリ自身のテストで採点します。そのうえで、差に値段をつけます。",
     },
     engine: {
       title: "Mahoraga：各行の測り方",
@@ -492,16 +555,18 @@ const ja: Dict = {
       description: "Mahoraga がコンピューターの外へ何を送り、どこへ届くのか、そしてそれを止める方法。",
     },
   },
-  nav: { research: "研究", engine: "方法", install: "再現", github: "GitHub", label: "Mahoraga", updated: (d) => `${d} 更新` },
+  nav: { research: "研究", engine: "方法", install: "再現", github: "GitHub", label: "Mahoraga", cta: "動かす", updated: (d) => `${d} 更新` },
   hero: {
     questionLabel: "問い",
     question: "コーディングの AI を自分のマシンに置いたままにすると、いくらかかるのか。",
-    eyebrow: "ローカルにする代償（2026 年 11 月）",
+    eyebrow: "ローカルにする代償（2026 年 11 月の計測）",
     statement: ({ rate, bar, saved }) =>
       `16 GB のノートでは、ローカルが解ける実際のコーディングの仕事は ${rate} です。クラウドのエージェントから 1 件引き取っても節約は ${saved} だけなので、元を取るには ${bar} が必要です。`,
     sub: "Mahoraga はその代償を測ります。同じ実際のコミットでローカルとクラウドの AI を比べ、各試行はそのリポジトリ自身のテストで採点し、ここにある数字はすべてコミット済みのデータから計算し直しています。",
     privacyLabel: "解決 1 件あたりのプライバシーの代償",
-    privacyPending: "未計測の仮置きです。次の書き出しで入ります。",
+    privacyPending: "仮置き：まだ計測していません。計測しだい、ここに数字が入ります。",
+    figureLabel: "実際のコミットの解決率（16 GB のノート）",
+    figure: (p, bar) => (p > 0 ? `損益分岐の ${bar} まで ${p} ポイント` : p < 0 ? `損益分岐の ${bar} を ${-p} ポイント上回る` : `損益分岐の ${bar} ちょうど`),
     cta: "記録を読む",
     more: "方法を見る",
   },
@@ -544,6 +609,41 @@ const ja: Dict = {
     row: (model, rate, k, n, lo, hi) => `${model}：解決率 ${rate}（${n} 件中 ${k} 件）、95% 区間 ${lo}〜${hi}`,
     running: "実行中",
     runningNote: (since) => `16 GB のノートで、${since}から`,
+    delta: (p) => (p > 0 ? `${p} ポイント不足` : p < 0 ? `${-p} ポイント超過` : "損益分岐ちょうど"),
+  },
+  panel: {
+    title: "ローカル・16 GB のノート",
+    tag: (n) => `実際のコミット ${n} 件`,
+    resolved: (k, n) => `${n} 件中 ${k} 件を解決`,
+    breakeven: "損益分岐",
+    gap: "Opus の差",
+    lead: (p) => `${p > 0 ? "+" : ""}${p} ポイント`,
+    perTask: (usd) => `1 タスク ${usd}`,
+    privacy: "プライバシーの代償",
+    pending: "仮置き",
+    links: { log: "記録", map: "マップ", report: "レポート", feed: "フィード" },
+    collapse: "パネルを閉じる",
+    expand: "パネルを開く",
+  },
+  tabs: {
+    research: [
+      { id: "overview", label: "概要" },
+      { id: "map", label: "マップ" },
+      { id: "task", label: "1 件のタスク" },
+      { id: "settings", label: "設定" },
+      { id: "log", label: "記録" },
+    ],
+    engine: [
+      { id: "engine", label: "パイプライン" },
+      { id: "settle", label: "証拠" },
+      { id: "verdict", label: "判定" },
+      { id: "privacy", label: "プライバシー" },
+    ],
+    install: [
+      { id: "run", label: "実行" },
+      { id: "steps", label: "手順" },
+      { id: "support", label: "支援" },
+    ],
   },
   specimen: {
     title: "各タスクは、修正を抜き取った実際のコミットです。",

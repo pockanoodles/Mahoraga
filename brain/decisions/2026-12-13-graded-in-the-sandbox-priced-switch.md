@@ -34,7 +34,9 @@ how Opus's 11-05 stash reached Sonnet's and Haiku's attempts on 11-08.
    command in `agents.sandboxed()` with `loopback=[]` (macOS `sandbox-exec`, Linux `bwrap`).
    Writes go only to the clone and a HOME made fresh for each run and deleted after it. The
    default grader hides what the agent can't see (`runner.confinement`: the source repo and
-   the bench root). Mining's gates run the same way, so a task is gated exactly as it is graded.
+   the bench root). Mining's gates run under the same confinement, hidden paths included
+   (`mine.confinement`), so a task is gated exactly as it is graded: a test that reads into
+   the source repo fails at the gate, not on the gold patch.
 2. **The environment is an allowlist**: `PATH`, the locale, and the run's own `HOME` and
    `TMPDIR`, plus `PYTHONDONTWRITEBYTECODE`. `TMPDIR` is beyond the brief's list because
    without it Python's temp files fall back to `/tmp`, which the macOS profile doesn't let
@@ -45,8 +47,9 @@ how Opus's 11-05 stash reached Sonnet's and Haiku's attempts on 11-08.
    wrapper. Refusing to grade there instead would stop every builder from running the suite,
    and an agent run without a sandbox is already refused unless forced.
 4. **A switch is a split that goes all the way, so it clears the same break-even.** The
-   strong-rate condition now upgrades only a confident SPLIT, which is priced at the
-   interval's low end. Anything else keeps its call and gains a sensitivity line saying why it
+   strong-rate condition now upgrades only a confident SPLIT that saves money at the
+   interval's low end. A subscription split for headroom under the cap saves none and stays a
+   split (Codex review 20261213-045550-82513). Anything else keeps its call and gains a sensitivity line saying why it
    isn't a switch. With no price (an API price of $0 per task, or a plan with no tier below or
    no capacities) the call is made unconfident and its reason says a switch can't be priced.
 
@@ -81,4 +84,5 @@ Tests: `test_graded_code_sees_none_of_the_harness_environment`,
 `test_a_file_attempt_one_leaves_is_gone_in_attempt_two`,
 `test_nothing_an_agent_writes_in_git_runs_or_outlives_its_attempt`,
 `test_a_switch_must_clear_the_break_even_not_just_a_high_floor`,
-`test_an_unpriced_cloud_never_gets_a_switch`.
+`test_an_unpriced_cloud_never_gets_a_switch`, `test_headroom_alone_never_becomes_a_switch`,
+`test_a_test_that_reads_the_source_repo_is_gated_as_it_is_graded`.

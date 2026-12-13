@@ -225,7 +225,9 @@ def _switch(ev: Evidence, a: Assumptions, b: Billing, cloud: CloudSide | None,
         v.reason = (f"{strong}, but the cloud side has no price here, so a switch can't be "
                     "priced and isn't recommended. " + v.reason)
         return v
-    if v.call == SPLIT and v.confident:
+    # A confident split that saves money even at the interval's low end. A
+    # subscription split for headroom under the cap saves none, and stays one.
+    if v.call == SPLIT and v.confident and v.monthly_usd is not None and v.monthly_usd[0] > 0:
         v.call = SWITCH
         v.reason = f"{strong}, and it clears the break-even. " + v.reason
         return v

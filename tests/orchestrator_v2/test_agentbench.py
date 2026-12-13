@@ -270,6 +270,25 @@ def test_a_test_the_real_fix_breaks_is_not_pass_to_pass(tmp_path, config):
     assert not run_attempt(bench, config, unsolvable, gold, "blind").resolved
 
 
+def test_a_test_that_reads_the_source_repo_is_gated_as_it_is_graded(tmp_path, config):
+    """Mining hides what grading hides. A test that reads into the source repo
+    by absolute path passes nowhere, so it never becomes pass-to-pass and then
+    fails the exact gold patch at grading."""
+    from backend.orchestrator.agentbench.agents import sandbox_applies
+    if not sandbox_applies():
+        pytest.skip("no OS sandbox applies here, so nothing is hidden at mining or grading")
+    r = _calc_repo(tmp_path, "peek")
+    fixture = r / "fixture.txt"
+    _commit(r, "a fixture, and a test that reads it from the source repo", {
+        "fixture.txt": "x", "tests/test_peek.py":
+            f"def test_peek():\n    assert open({str(fixture.resolve())!r}).read() == 'x'\n"})
+    sha = _commit(r, "feat: add mul", {"calc/ops.py": MUL, "tests/test_mul.py": MUL_TEST})
+    bench = Bench(r, root=tmp_path / "state")
+    [task], _ = mine(bench, config, [sha])
+    assert "tests.test_peek::test_peek" not in task.p2p
+    assert run_attempt(bench, config, task, FakeAgent("gold", apply_gold), "blind").resolved
+
+
 def test_a_test_that_flips_is_left_out_and_named(tmp_path, monkeypatch):
     r = _calc_repo(tmp_path, "coin", TESTS + _flips("coin"))
     sha = _commit(r, "feat: add mul", {"calc/ops.py": MUL, "tests/test_mul.py": MUL_TEST})

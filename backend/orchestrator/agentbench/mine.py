@@ -129,6 +129,34 @@ def _some(tests: set[str]) -> str:
     return ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
 
 
+def confinement(bench: Bench, config: SuiteConfig) -> tuple[list[Path], list[Path]]:
+    """(hidden, readable) for an agent, and for the tests that gate and grade
+    its tasks, so a task is gated under exactly what it's graded under. Hidden: the source repo, whose working
+    tree and history hold the answer to every task mined from it, and the
+    bench root, whose other clones sit at later commits and whose attempts
+    hold other arms' patches. Readable again: the test interpreter's
+    environment, wherever it lives. The agent's own clone and HOME are
+    writable, which keeps them readable too.
+
+    Another checkout of the same repo elsewhere on the machine is not hidden;
+    an agent would have to go looking for it."""
+    hidden = [bench.repo.resolve(), bench.dir.parent.resolve()]
+    # Named even where nothing hides it: an agent that hides more (the cloud
+    # arm hides the whole home) still has to run the tests.
+    return hidden, [suite_env(config.python)]
+
+
+def suite_env(python: str) -> Path:
+    """The environment a test interpreter runs in: its venv, the dir holding
+    pyvenv.cfg, else the install it resolves to. Never just two levels up,
+    which for ~/bin/python is the whole home."""
+    p = Path(python)
+    if (p.parent.parent / "pyvenv.cfg").is_file():
+        return p.parent.parent.resolve()
+    real = p.resolve()
+    return real.parent.parent if real.parent.name == "bin" else real.parent
+
+
 def build_task(bench: Bench, config: SuiteConfig, sha: str, runs: int = 1) -> Task:
     if runs < 1:
         raise ValueError("each gate runs its tests at least once")
@@ -142,8 +170,11 @@ def build_task(bench: Bench, config: SuiteConfig, sha: str, runs: int = 1) -> Ta
     if not git("rev-list", "--parents", "-n", "1", sha, cwd=d).split()[1:]:
         raise Drop("root commit: no parent to be the task base")
 
+    hidden, readable = confinement(bench, config)
+
     def pytest(targets=None):
-        return run_pytest(d, config.python, bench.home, targets, config.pytest_args)
+        return run_pytest(d, config.python, bench.home, targets, config.pytest_args,
+                          hidden=hidden, readable=readable)
 
     def repeat(targets=None):
         return [pytest(targets) for _ in range(runs)]

@@ -203,6 +203,15 @@ def test_an_unpriced_cloud_never_gets_a_switch():
         assert "can't be priced" in v.reason
 
 
+def test_headroom_alone_never_becomes_a_switch():
+    # Local strong and nearly all work queueable, on a plan whose tier drop
+    # doesn't pay: the split is for room under the cap and saves nothing.
+    a = Assumptions(tasks_per_month=2000, deferrable_share=0.95)
+    p = pricing.plan("claude-max-5x")
+    v = decide(ev(38), a, Billing.subscription(p, pricing.lower_tier(p)))
+    assert v.call != SWITCH
+
+
 # ── Subscriptions ─────────────────────────────────────────────────────────────
 
 

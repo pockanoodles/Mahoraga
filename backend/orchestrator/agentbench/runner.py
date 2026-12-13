@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING, Callable, Iterable
 from .agents import DEFAULT_NUM_CTX, Agent, AgentRun
 from .bank import Bench, SuiteConfig, Task, from_record
 from .grade import TEST_VERIFIED, Grader, TestGrader
-from .mine import is_test_path, restore_git
+from .mine import confinement, is_test_path, restore_git, suite_env  # noqa: F401 (re-exported)
 from .proc import git
 
 if TYPE_CHECKING:
@@ -230,33 +230,6 @@ def _degraded(watch: Watch | None, run: AgentRun, edited: bool) -> list[str]:
         # The account ran out, not the agent: no harness failure to count.
         return out + [f"{USAGE_LIMIT}: {describe_limit(run.limit_window, run.limited_until)}"]
     return out + _harness_failures(run, edited)
-
-
-def confinement(bench: Bench, config: SuiteConfig) -> tuple[list[Path], list[Path]]:
-    """(hidden, readable) for an agent. Hidden: the source repo, whose working
-    tree and history hold the answer to every task mined from it, and the
-    bench root, whose other clones sit at later commits and whose attempts
-    hold other arms' patches. Readable again: the test interpreter's
-    environment, wherever it lives. The agent's own clone and HOME are
-    writable, which keeps them readable too.
-
-    Another checkout of the same repo elsewhere on the machine is not hidden;
-    an agent would have to go looking for it."""
-    hidden = [bench.repo.resolve(), bench.dir.parent.resolve()]
-    # Named even where nothing hides it: an agent that hides more (the cloud
-    # arm hides the whole home) still has to run the tests.
-    return hidden, [suite_env(config.python)]
-
-
-def suite_env(python: str) -> Path:
-    """The environment a test interpreter runs in: its venv, the dir holding
-    pyvenv.cfg, else the install it resolves to. Never just two levels up,
-    which for ~/bin/python is the whole home."""
-    p = Path(python)
-    if (p.parent.parent / "pyvenv.cfg").is_file():
-        return p.parent.parent.resolve()
-    real = p.resolve()
-    return real.parent.parent if real.parent.name == "bin" else real.parent
 
 
 def suite_python(python: str) -> str:

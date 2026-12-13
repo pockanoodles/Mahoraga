@@ -626,6 +626,17 @@ def test_an_old_task_is_rechecked_and_its_old_attempts_kept_apart(mined, repo):
     assert [a.grading for a in load_attempts(mined)] == [grading()]
 
 
+def test_tonight_sees_a_finished_old_bench_as_work_left(mined):
+    # `tonight` queues nothing when the estimate says nothing is pending, so
+    # the estimate has to count an old task's cells open, as the run does.
+    from backend.orchestrator.agentbench.doctor import estimate
+    agent = FakeAgent("m", apply_gold)
+    run_matrix(mined, [agent], ["blind"])
+    assert estimate(mined, [agent], ["blind"]).pending == 0
+    _gated_under_old_rules(mined)
+    assert estimate(mined, [agent], ["blind"]).pending == 1
+
+
 def test_an_old_task_whose_gates_no_longer_hold_is_set_aside(mined, repo):
     sha = repo["shas"]["mul"]
     agent = FakeAgent("m", apply_gold)

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from .agents import Agent
 from .bank import Bench
 from .guard import Check
-from .runner import _artifact, arm_name, load_attempts
+from .runner import arm_name, load_attempts, open_cells
 from .stats import task_rate, wilson
 
 # From the agent-edit probe: qwen3.5 at 32k on the 16 GB laptop ran 8.4–13.1
@@ -98,9 +98,9 @@ def estimate(bench: Bench, agents: list[Agent], conds: list[str], repeats: int =
     runs it first, so it moves this run's last night later."""
     tasks = bench.load_tasks()
     attempts = load_attempts(bench)
-    pending = sum(
-        1 for rep in range(repeats) for a in agents for c in conds for t in tasks
-        if not _artifact(bench, arm_name(a), c, t.sha, rep, "json").exists())
+    # The run's own count: a task gated under older grading rules is pending
+    # whatever it recorded, since the run re-checks it and sets those apart.
+    pending, _ = open_cells(bench, agents, conds, repeats=repeats)
     arms = {arm_name(a) for a in agents}
     minutes, source = minutes_per_attempt(bench, arms)
     night = night_hours * 60

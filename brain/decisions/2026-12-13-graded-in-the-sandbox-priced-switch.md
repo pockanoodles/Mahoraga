@@ -110,4 +110,5 @@ Tests: `test_graded_code_sees_none_of_the_harness_environment`,
 `test_exported_rows_never_pool_two_gradings`,
 `test_leaving_the_same_rules_twice_keeps_both_archives`,
 `test_a_summary_counts_one_grading_and_says_what_it_left_out`,
+`test_tonight_sees_a_finished_old_bench_as_work_left`,
 `test_an_interpreter_linked_from_a_hidden_dir_still_grades`.

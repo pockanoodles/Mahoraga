@@ -35,8 +35,8 @@ export function Research({ t, locale }: { t: Dict; locale: Locale }) {
   // The bar the lead measures them against is the hero's break-even line.
   const bar = pct(num(claim(STANDING.breakeven), "breakeven_rate"));
   const price = STANDING.price;
-  // The best rate the hero's chart shows, across its settings rows and the laptop's own.
-  const best = Math.max(...[...STANDING.rows, STANDING.own].map((r) => num(claim(r.claim), "rate")));
+  // The laptop's own rate, the setup the break-even bar is priced on.
+  const rate = num(own, "rate");
 
   const notes = [
     t.notes.standing({
@@ -70,7 +70,7 @@ export function Research({ t, locale }: { t: Dict; locale: Locale }) {
           </div>
           <div className="hero__answer">
             <p className="hero__eyebrow">{t.hero.eyebrow}</p>
-            <p className="hero__statement">{t.hero.statement({ best: pct(best), bar, price })}</p>
+            <p className="hero__statement">{t.hero.statement({ rate: pct(rate), bar, saved: price })}</p>
           </div>
           <p className="hero__sub">{t.hero.sub}</p>
           {/* The price of privacy has no claim yet (audit R6), so the page marks

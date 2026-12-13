@@ -11,14 +11,14 @@ export type Locale = "en" | "ja";
 export interface Dict {
   meta: Record<"research" | "engine" | "install" | "privacy", { title: string; description: string }>;
   nav: { research: string; engine: string; install: string; github: string; label: string; updated: (date: string) => string };
-  // The statement takes the best measured rate, the break-even bar and the
-  // cloud price from the claims. The price of privacy has no claim yet (R6),
+  // The statement takes the laptop's own rate, the break-even bar priced on
+  // the laptop's tasks, and what each solved task saves, all from the claims. The price of privacy has no claim yet (R6),
   // so the hero shows a marked placeholder in its place, never a number.
   hero: {
     questionLabel: string;
     question: string;
     eyebrow: string;
-    statement: (a: { best: string; bar: string; price: string }) => string;
+    statement: (a: { rate: string; bar: string; saved: string }) => string;
     sub: string;
     privacyLabel: string;
     privacyPending: string;
@@ -221,8 +221,8 @@ const en: Dict = {
     questionLabel: "The question",
     question: "What does it cost to keep coding AI on your own machines?",
     eyebrow: "The price of going local, November 2026",
-    statement: ({ best, bar, price }) =>
-      `Local solves at best ${best} of real coding tasks. Against a cloud agent at ${price} a task, it needs ${bar} to pay for itself.`,
+    statement: ({ rate, bar, saved }) =>
+      `On a 16 GB laptop, local solves ${rate} of real coding tasks. Each one it takes off a cloud agent saves only ${saved}, so it needs ${bar} to pay for itself.`,
     sub: "Mahoraga measures that price: local and cloud AI on the same real commits, each attempt graded by the repository's own tests, and every number here recomputed from committed data.",
     privacyLabel: "The price of privacy, per solved task",
     privacyPending: "Placeholder: not measured yet. It arrives with the next export.",
@@ -497,8 +497,8 @@ const ja: Dict = {
     questionLabel: "問い",
     question: "コーディングの AI を自分のマシンに置いたままにすると、いくらかかるのか。",
     eyebrow: "ローカルにする代償（2026 年 11 月）",
-    statement: ({ best, bar, price }) =>
-      `ローカルが解ける実際のコーディングの仕事は、最高でも ${best} です。1 タスク ${price} のクラウドのエージェントに対して元を取るには、${bar} が必要です。`,
+    statement: ({ rate, bar, saved }) =>
+      `16 GB のノートでは、ローカルが解ける実際のコーディングの仕事は ${rate} です。クラウドのエージェントから 1 件引き取っても節約は ${saved} だけなので、元を取るには ${bar} が必要です。`,
     sub: "Mahoraga はその代償を測ります。同じ実際のコミットでローカルとクラウドの AI を比べ、各試行はそのリポジトリ自身のテストで採点し、ここにある数字はすべてコミット済みのデータから計算し直しています。",
     privacyLabel: "解決 1 件あたりのプライバシーの代償",
     privacyPending: "未計測の仮置きです。次の書き出しで入ります。",

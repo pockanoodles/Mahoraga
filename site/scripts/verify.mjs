@@ -31,7 +31,7 @@ const LOCALES = [
     stay: "Stay",
     open: "Not yet decided",
     // The answer carries the claims' numbers, so it is matched by its shape.
-    answer: /^Local solves at best \d+% of real coding tasks\. Against a cloud agent at \$\d+\.\d+ a task, it needs \d+% to pay for itself\.$/,
+    answer: /^On a 16 GB laptop, local solves \d+% of real coding tasks\. Each one it takes off a cloud agent saves only \$\d+\.\d+, so it needs \d+% to pay for itself\.$/,
     mapRows: 4,
     h1: {
       research: "What does it cost to keep coding AI on your own machines?",
@@ -48,7 +48,7 @@ const LOCALES = [
     unaffiliated: "Mahoraga は Anthropic、OpenAI、Alibaba、IBM、Ollama のいずれとも提携していません。",
     stay: "継続",
     open: "未確定",
-    answer: /^ローカルが解ける実際のコーディングの仕事は、最高でも \d+% です。1 タスク \$\d+\.\d+ のクラウドのエージェントに対して元を取るには、\d+% が必要です。$/,
+    answer: /^16 GB のノートでは、ローカルが解ける実際のコーディングの仕事は \d+% です。クラウドのエージェントから 1 件引き取っても節約は \$\d+\.\d+ だけなので、元を取るには \d+% が必要です。$/,
     mapRows: 4,
     h1: {
       research: "コーディングの AI を自分のマシンに置いたままにすると、いくらかかるのか。",

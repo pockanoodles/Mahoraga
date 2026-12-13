@@ -35,6 +35,8 @@ export function Research({ t, locale }: { t: Dict; locale: Locale }) {
   // The bar the lead measures them against is the hero's break-even line.
   const bar = pct(num(claim(STANDING.breakeven), "breakeven_rate"));
   const price = STANDING.price;
+  // The best rate the hero's chart shows, across its settings rows and the laptop's own.
+  const best = Math.max(...[...STANDING.rows, STANDING.own].map((r) => num(claim(r.claim), "rate")));
 
   const notes = [
     t.notes.standing({
@@ -68,9 +70,15 @@ export function Research({ t, locale }: { t: Dict; locale: Locale }) {
           </div>
           <div className="hero__answer">
             <p className="hero__eyebrow">{t.hero.eyebrow}</p>
-            <p className="hero__statement">{t.hero.statement}</p>
+            <p className="hero__statement">{t.hero.statement({ best: pct(best), bar, price })}</p>
           </div>
           <p className="hero__sub">{t.hero.sub}</p>
+          {/* The price of privacy has no claim yet (audit R6), so the page marks
+              the slot as a placeholder and never shows a figure for it. */}
+          <p className="hero__pending">
+            <span className="hero__label">{t.hero.privacyLabel}</span>
+            <span>{t.hero.privacyPending}</span>
+          </p>
         </div>
         <div className="hero__chart">
           <Standing t={t.standing} locale={locale} refs={[t.notes.ref(1), t.notes.ref(2)]} />

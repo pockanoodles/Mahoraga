@@ -38,7 +38,7 @@ export function SidePanel({ t, locale, updated }: { t: Dict; locale: Locale; upd
           </div>
           <div>
             <dt>{p.gap}</dt>
-            <dd className="is-down">+{points(num(vs, "gap"))} pts</dd>
+            <dd className={points(num(vs, "gap")) > 0 ? "is-down" : undefined}>{p.lead(points(num(vs, "gap")))}</dd>
           </div>
           {tiers.map(({ model, c }) => (
             <div key={model}>

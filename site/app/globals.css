@@ -512,8 +512,10 @@ code,
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Collapsing is a wide-screen choice: on a phone the panel is always there,
+     below the page, since the toggle is hidden. */
   .portal[data-panel-closed] .side {
-    display: none;
+    visibility: visible;
   }
 
   /* The page comes first on a phone, and the summary follows it. */
@@ -1696,6 +1698,11 @@ html.js .reveal:not([data-shown]) {
   font-size: 11.5px;
   color: var(--mh-down);
   white-space: nowrap;
+}
+
+.hero__delta.is-up,
+.standing__delta.is-up {
+  color: var(--mh-up);
 }
 
 /* The run still filling in: an empty track, and no rate until it ends. */

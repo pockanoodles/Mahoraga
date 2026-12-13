@@ -24,6 +24,7 @@ export interface Dict {
     privacyPending: string;
     // The best rate on the board, large, and how far it sits under break-even.
     figureLabel: string;
+    /** points is the break-even less the rate: positive is below the line. */
     figure: (points: number, bar: string) => string;
     cta: string;
     more: string;
@@ -85,6 +86,7 @@ export interface Dict {
     resolved: (k: number, n: number) => string;
     breakeven: string;
     gap: string;
+    lead: (points: number) => string;
     perTask: (usd: string) => string;
     privacy: string;
     pending: string;
@@ -251,7 +253,7 @@ const en: Dict = {
     privacyLabel: "The price of privacy, per solved task",
     privacyPending: "Placeholder: not measured yet. It arrives with the next export.",
     figureLabel: "Real commits solved, 16 GB laptop",
-    figure: (p, bar) => `${p} pts below the ${bar} break-even`,
+    figure: (p, bar) => (p > 0 ? `${p} pts below the ${bar} break-even` : p < 0 ? `${-p} pts above the ${bar} break-even` : `At the ${bar} break-even`),
     cta: "Read the log",
     more: "See the method",
   },
@@ -294,7 +296,7 @@ const en: Dict = {
     row: (model, rate, k, n, lo, hi) => `${model}: ${rate} resolved, ${k} of ${n} tasks, 95% interval ${lo} to ${hi}`,
     running: "Running",
     runningNote: (since) => `On the 16 GB laptop, since ${since}`,
-    delta: (p) => `${p} pts below`,
+    delta: (p) => (p > 0 ? `${p} pts below` : p < 0 ? `${-p} pts above` : "at break-even"),
   },
   panel: {
     title: "Local, 16 GB laptop",
@@ -302,6 +304,7 @@ const en: Dict = {
     resolved: (k, n) => `${k} of ${n} solved`,
     breakeven: "Break-even",
     gap: "Opus lead",
+    lead: (p) => `${p > 0 ? "+" : ""}${p} pts`,
     perTask: (usd) => `${usd} a task`,
     privacy: "Price of privacy",
     pending: "Placeholder",
@@ -311,7 +314,7 @@ const en: Dict = {
   },
   tabs: {
     research: [
-      { id: "top", label: "Overview" },
+      { id: "overview", label: "Overview" },
       { id: "map", label: "Map" },
       { id: "task", label: "One task" },
       { id: "settings", label: "Settings" },
@@ -563,7 +566,7 @@ const ja: Dict = {
     privacyLabel: "解決 1 件あたりのプライバシーの代償",
     privacyPending: "未計測の仮置きです。次の書き出しで入ります。",
     figureLabel: "実際のコミットの解決率（16 GB のノート）",
-    figure: (p, bar) => `損益分岐の ${bar} まで ${p} ポイント`,
+    figure: (p, bar) => (p > 0 ? `損益分岐の ${bar} まで ${p} ポイント` : p < 0 ? `損益分岐の ${bar} を ${-p} ポイント上回る` : `損益分岐の ${bar} ちょうど`),
     cta: "記録を読む",
     more: "方法を見る",
   },
@@ -606,7 +609,7 @@ const ja: Dict = {
     row: (model, rate, k, n, lo, hi) => `${model}：解決率 ${rate}（${n} 件中 ${k} 件）、95% 区間 ${lo}〜${hi}`,
     running: "実行中",
     runningNote: (since) => `16 GB のノートで、${since}から`,
-    delta: (p) => `${p} ポイント不足`,
+    delta: (p) => (p > 0 ? `${p} ポイント不足` : p < 0 ? `${-p} ポイント超過` : "損益分岐ちょうど"),
   },
   panel: {
     title: "ローカル・16 GB のノート",
@@ -614,6 +617,7 @@ const ja: Dict = {
     resolved: (k, n) => `${n} 件中 ${k} 件を解決`,
     breakeven: "損益分岐",
     gap: "Opus の差",
+    lead: (p) => `${p > 0 ? "+" : ""}${p} ポイント`,
     perTask: (usd) => `1 タスク ${usd}`,
     privacy: "プライバシーの代償",
     pending: "仮置き",
@@ -623,7 +627,7 @@ const ja: Dict = {
   },
   tabs: {
     research: [
-      { id: "top", label: "概要" },
+      { id: "overview", label: "概要" },
       { id: "map", label: "マップ" },
       { id: "task", label: "1 件のタスク" },
       { id: "settings", label: "設定" },

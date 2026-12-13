@@ -201,10 +201,8 @@ async function research(page, loc, vp, tag) {
   check(dates.every((d, i) => i === 0 || d <= dates[i - 1]), `${tag}: the log runs newest first`);
   check(entries.every((e) => e.sources.length > 0 && e.sources.every((h) => h.startsWith(REPO))), `${tag}: every entry links its sources in the repository`);
   check((await page.locator('#log a[href="/mahoraga/log.xml"]').count()) === 1, `${tag}: the log links its feed`);
-  if (vp.width > 900) {
-    const updated = await page.getAttribute(".side__updated time", "datetime");
-    check(updated === dates[0], `${tag}: the panel's update date is the newest entry's (${updated})`);
-  }
+  const updated = await page.getAttribute(".side__updated time", "datetime");
+  check(updated === dates[0], `${tag}: the panel's update date is the newest entry's (${updated})`);
 
   // Footnote markers point at notes that exist.
   const refs = await page.locator(".fnref").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
@@ -286,7 +284,6 @@ for (const loc of LOCALES) {
       page.on("pageerror", (e) => errors.push(String(e)));
       const res = await page.goto(BASE + pathOf(loc, name), { waitUntil: "networkidle" });
       check(res?.status() === 200, `${tag}: page answers 200`);
-      // A page without the hero opens under a bar that is already frosted.
       await shared(page, loc, name, tag);
       if (name === "research") logCount = await research(page, loc, vp, tag);
       if (name === "engine") await engine(page, loc, tag);

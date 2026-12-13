@@ -7,7 +7,7 @@ import { REPO_URL } from "@/lib/data";
 import { PAGES, pagePath, type Page } from "@/lib/routes";
 import { Footer } from "./Footer";
 import { LocalNav } from "./LocalNav";
-import { PanelToggle } from "./PanelToggle";
+import { PANEL_SCRIPT, PanelToggle } from "./PanelToggle";
 import { SidePanel } from "./SidePanel";
 import { SubTabs } from "./SubTabs";
 
@@ -32,7 +32,7 @@ export function Shell({ t, locale, page, children }: { t: Dict; locale: Locale; 
       />
       {/* The portal: the shared side panel at the left, and the page's own
           tabs over its sections at the right. */}
-      <div className="portal">
+      <div className="portal" suppressHydrationWarning>
         <SidePanel t={t} locale={locale} updated={UPDATED} />
         <div className="portal__main">
           <div className="portal__tabs">
@@ -42,6 +42,7 @@ export function Shell({ t, locale, page, children }: { t: Dict; locale: Locale; 
           <main id="top">{children}</main>
         </div>
       </div>
+      <script dangerouslySetInnerHTML={{ __html: PANEL_SCRIPT }} />
       <Footer t={t} locale={locale} page={page} />
       <site-menu lang={locale} />
     </>

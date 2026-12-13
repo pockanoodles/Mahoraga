@@ -58,7 +58,7 @@ export function Research({ t, locale }: { t: Dict; locale: Locale }) {
   return (
     <Shell t={t} locale={locale} page="research">
       {/* ── Hero: where local stands ── */}
-      <section className="hero" data-hero aria-labelledby="hero-title">
+      <section id="overview" className="hero" data-hero aria-labelledby="hero-title">
         {/* The question the research answers is the page's main text, and the
             current answer sits under it, dated, as a paper states its finding. */}
         <div className="hero__text">
@@ -86,7 +86,7 @@ export function Research({ t, locale }: { t: Dict; locale: Locale }) {
           <div className="hero__value">
             <p className="hero__figure-label">{t.hero.figureLabel}</p>
             <p className="hero__figure">{pct(rate)}</p>
-            <p className="hero__delta">{t.hero.figure(points(be - rate), bar)}</p>
+            <p className={points(be - rate) > 0 ? "hero__delta" : "hero__delta is-up"}>{t.hero.figure(points(be - rate), bar)}</p>
           </div>
           <Standing t={t.standing} locale={locale} refs={[t.notes.ref(1), t.notes.ref(2)]} />
         </div>

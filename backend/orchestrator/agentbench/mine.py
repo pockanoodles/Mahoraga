@@ -355,12 +355,19 @@ def recheck(bench: Bench, config: SuiteConfig, task: Task) -> str | None:
 def set_apart(bench: Bench, task: Task) -> None:
     """Move a task's attempts, counted and degraded, under
     `attempts/graded-<its grading>/`: kept, and out of every count."""
-    to = bench.attempts / f"graded-{grading_label(task.graded)}"
-    for src in (bench.attempts, bench.attempts / "degraded"):
-        for f in src.glob(f"*__{task.sha}__r*") if src.exists() else ():
-            dest = to / f.relative_to(bench.attempts)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            f.rename(dest)
+    files = [f for src in (bench.attempts, bench.attempts / "degraded") if src.exists()
+             for f in src.glob(f"*__{task.sha}__r*")]
+    # A bench can leave the same rules twice (bare, sandboxed, bare again): a
+    # later move takes a fresh folder rather than overwrite an earlier one.
+    name, n = f"graded-{grading_label(task.graded)}", 1
+    to = bench.attempts / name
+    while any((to / f.relative_to(bench.attempts)).exists() for f in files):
+        n += 1
+        to = bench.attempts / f"{name}.{n}"
+    for f in files:
+        dest = to / f.relative_to(bench.attempts)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        f.rename(dest)
 
 
 def seal(d: Path, repo: Path, parent: str) -> str:

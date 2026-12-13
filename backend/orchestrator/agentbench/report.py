@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from .bank import Task
 from .manifest import served_by
+from .proc import grading_label, newest_grading
 from .runner import Attempt
 from .stats import Plan, Rate, plan, task_rate, time_bound
 
@@ -63,6 +64,11 @@ class ArmSummary:
     # Failed attempts that ran out of time, and the limit they ran into.
     timed_out: int = 0
     limit_minutes: float = 0.0
+    # The grading rules the counts are under, and the attempts under older
+    # rules left out: a bench part-way through its re-check has both, and the
+    # two never pool. They count again once their tasks are re-checked and rerun.
+    grading: str = ""
+    older_grading: int = 0
 
     @property
     def interval(self) -> Rate:
@@ -97,7 +103,9 @@ def summarise(tasks: list[Task], attempts: list[Attempt]) -> list[ArmSummary]:
         if a.sha in by_sha:  # attempts for tasks since dropped don't count
             groups[(a.arm, a.cond)].append(a)
     out = []
-    for (arm, cond), rows in sorted(groups.items()):
+    for (arm, cond), every in sorted(groups.items()):
+        grading = newest_grading({a.grading for a in every})
+        rows = [a for a in every if a.grading == grading]
         multi = [a for a in rows if len(by_sha[a.sha].gold_src) > 1]
         per_task: dict[str, list[bool]] = defaultdict(list)
         for a in rows:
@@ -126,6 +134,7 @@ def summarise(tasks: list[Task], attempts: list[Attempt]) -> list[ArmSummary]:
             capped=sum(not a.resolved and a.extra.get("capped_calls", 0) > 0 for a in rows),
             timed_out=len(late),
             limit_minutes=round(max((a.secs for a in late), default=0) / 60, 1),
+            grading=grading, older_grading=len(every) - len(rows),
         ))
     return out
 
@@ -246,6 +255,9 @@ def render(tasks: list[Task], attempts: list[Attempt],
     lines.append(f"(grading tier: {', '.join(sorted({s.tier for s in summaries}))}; "
                  "intervals count tasks, not attempts)")
     lines += [w for s in summaries if (w := time_warning(s))]
+    lines += [f"{s.arm} / {s.cond}: {s.older_grading} attempts graded under rules older than "
+              f"{grading_label(s.grading)} aren't counted until their tasks are re-checked "
+              "and run again" for s in summaries if s.older_grading]
     if any(s.repeats > 1 for s in summaries):
         lines.append("")
         lines.append("stability across repeats (tasks solved ever / every time):")

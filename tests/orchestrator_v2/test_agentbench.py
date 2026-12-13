@@ -660,6 +660,31 @@ def test_a_task_gated_without_a_sandbox_is_checked_again_where_one_applies(
     assert (bench.attempts / "graded-v1-bare" / f"fake_m__blind__{sha}__r0.json").exists()
 
 
+def test_leaving_the_same_rules_twice_keeps_both_archives(mined, repo):
+    sha = repo["shas"]["mul"]
+    agent = FakeAgent("m", apply_gold)
+    run_matrix(mined, [agent], ["blind"])
+    _gated_under_old_rules(mined)
+    run_matrix(mined, [agent], ["blind"])
+    first = (mined.attempts / "graded-v0" / f"fake_m__blind__{sha}__r0.json").read_text()
+    _gated_under_old_rules(mined)
+    run_matrix(mined, [agent], ["blind"])
+    assert (mined.attempts / "graded-v0" / f"fake_m__blind__{sha}__r0.json").read_text() == first
+    assert (mined.attempts / "graded-v0.2" / f"fake_m__blind__{sha}__r0.json").exists()
+
+
+def test_a_summary_counts_one_grading_and_says_what_it_left_out(mined, repo):
+    from backend.orchestrator.agentbench.proc import grading
+    agent = FakeAgent("m", apply_gold)
+    run_matrix(mined, [agent], ["blind"], repeats=2)
+    f = next(mined.attempts.glob("*__r0.json"))
+    f.write_text(json.dumps({**json.loads(f.read_text()), "grading": ""}))
+    (s,) = summarise(mined.load_tasks(), load_attempts(mined))
+    assert (s.n, s.grading, s.older_grading) == (1, grading(), 1)
+    assert "1 attempts graded under rules older than" in render(mined.load_tasks(),
+                                                                 load_attempts(mined))
+
+
 def test_a_verdict_never_pools_attempts_graded_under_different_rules(mined, repo):
     from backend.orchestrator.audit.evidence import from_benches
     agent = FakeAgent("m", apply_gold)

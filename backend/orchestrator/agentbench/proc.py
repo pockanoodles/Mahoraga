@@ -44,6 +44,13 @@ def grading_label(g: str) -> str:
     return g or "v0"
 
 
+def newest_grading(gradings: set[str]) -> str:
+    """The latest of these rules: v0 before v1-bare before v1. A bench moves
+    forward through them as its tasks are re-checked."""
+    order = ("", f"{GRADING}-bare", GRADING)
+    return max(gradings, key=lambda g: order.index(g) if g in order else -1)
+
+
 def one_grading(what: str, gradings: set[str]) -> None:
     """Attempts graded under different rules (`grading()`) never
     pool: the old rules let graded code reach the network, the harness's

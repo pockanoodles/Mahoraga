@@ -83,7 +83,9 @@ sandbox applies, where only the allowlist and the fresh HOME hold.
   is stamped current; if not, it leaves for `dropped.json` with the reason. Evidence
   refuses to pool attempts of two gradings, as it already refused two tiers (counting only
   the tasks a verdict reads), and so do exported rows (`grading` is exported) and the claims
-  read off them, so a bench
+  read off them. A bench's summary counts its newest grading only and says how many older
+  attempts it left out. A bench that leaves the same rules twice gets a second archive
+  (`graded-v0.2/`), never an overwritten one. So a bench
   half re-run has no verdict until the night finishes it. Published rows are recorded
   attempts and don't change; a bench's live view loses its old attempts the first time
   anything new runs on it.
@@ -106,4 +108,6 @@ Tests: `test_graded_code_sees_none_of_the_harness_environment`,
 `test_a_task_gated_without_a_sandbox_is_checked_again_where_one_applies`,
 `test_cloud_evidence_checks_the_grading_only_on_the_tasks_it_reads`,
 `test_exported_rows_never_pool_two_gradings`,
+`test_leaving_the_same_rules_twice_keeps_both_archives`,
+`test_a_summary_counts_one_grading_and_says_what_it_left_out`,
 `test_an_interpreter_linked_from_a_hidden_dir_still_grades`.

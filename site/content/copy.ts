@@ -223,9 +223,9 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const en: Dict = {
   meta: {
     research: {
-      title: "Mahoraga: where local AI has caught up with the cloud",
+      title: "Mahoraga: the price of going local",
       description:
-        "Mahoraga is a long-term study that measures local and cloud AI on the same real commits, grades them with each repository's own tests, and dates every result.",
+        "What does it cost to keep coding AI on your own machines? Mahoraga runs local and cloud AI on the same real commits and grades them with each repository's own tests. Then it puts a price on the difference.",
     },
     engine: {
       title: "Mahoraga: how each row is measured",
@@ -246,12 +246,12 @@ const en: Dict = {
   hero: {
     questionLabel: "The question",
     question: "What does it cost to keep coding AI on your own machines?",
-    eyebrow: "The price of going local, November 2026",
+    eyebrow: "The price of going local, measured November 2026",
     statement: ({ rate, bar, saved }) =>
       `On a 16 GB laptop, local solves ${rate} of real coding tasks. Each one it takes off a cloud agent saves only ${saved}, so it needs ${bar} to pay for itself.`,
     sub: "Mahoraga measures that price: local and cloud AI on the same real commits, each attempt graded by the repository's own tests, and every number here recomputed from committed data.",
     privacyLabel: "The price of privacy, per solved task",
-    privacyPending: "Placeholder: not measured yet. It arrives with the next export.",
+    privacyPending: "Placeholder: this hasn't been measured yet, and the number goes here once it is.",
     figureLabel: "Real commits solved, 16 GB laptop",
     figure: (p, bar) => (p > 0 ? `${p} pts below the ${bar} break-even` : p < 0 ? `${-p} pts above the ${bar} break-even` : `At the ${bar} break-even`),
     cta: "Read the log",
@@ -536,9 +536,9 @@ const jaWord: Record<CurvePoint["call"], string> = { stay: "継続", split: "分
 const ja: Dict = {
   meta: {
     research: {
-      title: "Mahoraga：ローカルの AI はどこでクラウドに追いついたか",
+      title: "Mahoraga：ローカルにする代償",
       description:
-        "Mahoraga は、同じ実際のコミットでローカルとクラウドの AI を測り、各リポジトリ自身のテストで採点して、結果に日付をつけて記録する長期の研究です。",
+        "コーディング AI を自分のマシンで動かし続けるには、いくらかかるのか。Mahoraga は同じ実際のコミットでローカルとクラウドの AI を動かし、各リポジトリ自身のテストで採点します。そのうえで、差に値段をつけます。",
     },
     engine: {
       title: "Mahoraga：各行の測り方",
@@ -559,12 +559,12 @@ const ja: Dict = {
   hero: {
     questionLabel: "問い",
     question: "コーディングの AI を自分のマシンに置いたままにすると、いくらかかるのか。",
-    eyebrow: "ローカルにする代償（2026 年 11 月）",
+    eyebrow: "ローカルにする代償（2026 年 11 月の計測）",
     statement: ({ rate, bar, saved }) =>
       `16 GB のノートでは、ローカルが解ける実際のコーディングの仕事は ${rate} です。クラウドのエージェントから 1 件引き取っても節約は ${saved} だけなので、元を取るには ${bar} が必要です。`,
     sub: "Mahoraga はその代償を測ります。同じ実際のコミットでローカルとクラウドの AI を比べ、各試行はそのリポジトリ自身のテストで採点し、ここにある数字はすべてコミット済みのデータから計算し直しています。",
     privacyLabel: "解決 1 件あたりのプライバシーの代償",
-    privacyPending: "未計測の仮置きです。次の書き出しで入ります。",
+    privacyPending: "仮置き：まだ計測していません。計測しだい、ここに数字が入ります。",
     figureLabel: "実際のコミットの解決率（16 GB のノート）",
     figure: (p, bar) => (p > 0 ? `損益分岐の ${bar} まで ${p} ポイント` : p < 0 ? `損益分岐の ${bar} を ${-p} ポイント上回る` : `損益分岐の ${bar} ちょうど`),
     cta: "記録を読む",

@@ -516,6 +516,37 @@ def test_graded_code_has_no_network_and_cant_read_hidden_paths(tmp_path):
     assert r == {"test_it::test_net": "pass", "test_it::test_read": "pass"}
 
 
+def test_an_interpreter_linked_from_a_hidden_dir_still_grades(tmp_path, monkeypatch):
+    # --python can be a plain link inside the source repo (repo/bin/python ->
+    # some install). Confinement hides the repo and re-exposes only the install
+    # the link resolves to, so grading runs the link by its real path. Checked
+    # on the command itself too: macOS's sandbox follows the link and passes
+    # either way; bubblewrap, which mounts over the hidden dir, doesn't.
+    from backend.orchestrator.agentbench import proc
+    from backend.orchestrator.agentbench.agents import sandbox_applies
+    from backend.orchestrator.agentbench.mine import suite_env
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    real = tools / "py"
+    real.write_text(f"#!/bin/sh\nexec {sys.executable} \"$@\"\n")
+    real.chmod(0o755)
+    source = tmp_path / "source"
+    (source / "bin").mkdir(parents=True)
+    link = source / "bin" / "python"
+    link.symlink_to(real)
+    d = tmp_path / "graded"
+    d.mkdir()
+    (d / "test_it.py").write_text("def test_ok():\n    pass\n")
+    kw = dict(hidden=[source], readable=[suite_env(str(link))])
+    ran = []
+    confined = proc.confined
+    monkeypatch.setattr(proc, "confined", lambda cmd, *a: ran.append(cmd[0]) or confined(cmd, *a))
+    r = run_pytest(d, str(link), tmp_path / "home", **kw)
+    assert ran == [str(real.resolve())]
+    if sandbox_applies():
+        assert r == {"test_it::test_ok": "pass"}
+
+
 def test_feedback_condition_passes_the_target_test_command(mined, config, repo):
     agent = FakeAgent("m")
     run_attempt(mined, config, _task(mined, repo), agent, "blind")

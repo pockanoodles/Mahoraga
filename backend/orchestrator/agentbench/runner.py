@@ -31,7 +31,7 @@ from .agents import DEFAULT_NUM_CTX, Agent, AgentRun
 from .bank import Bench, SuiteConfig, Task, from_record
 from .grade import TEST_VERIFIED, Grader, TestGrader
 from .mine import confinement, is_test_path, restore_git, suite_env  # noqa: F401 (re-exported)
-from .proc import git
+from .proc import git, suite_python
 
 if TYPE_CHECKING:
     from .guard import Guard, Watch
@@ -230,15 +230,6 @@ def _degraded(watch: Watch | None, run: AgentRun, edited: bool) -> list[str]:
         # The account ran out, not the agent: no harness failure to count.
         return out + [f"{USAGE_LIMIT}: {describe_limit(run.limit_window, run.limited_until)}"]
     return out + _harness_failures(run, edited)
-
-
-def suite_python(python: str) -> str:
-    """The test interpreter as an agent can reach it. A venv's own python stays
-    as named: the whole venv is put back, and resolving it would lose the
-    venv. Any other link (~/bin/python -> /usr/bin/python3) is run by its real
-    path, which survives a sandbox that hides the dir the link sits in."""
-    p = Path(python)
-    return python if (p.parent.parent / "pyvenv.cfg").is_file() else str(p.resolve())
 
 
 def run_attempt(bench: Bench, config: SuiteConfig, task: Task, agent: Agent,

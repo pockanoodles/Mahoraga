@@ -45,6 +45,15 @@ def confined(cmd: list[str], cwd: Path, home: Path, hidden: Sequence[Path] = (),
     return sandboxed(cmd, [cwd, home], hidden, readable, loopback=[])
 
 
+def suite_python(python: str) -> str:
+    """The test interpreter as an agent can reach it. A venv's own python stays
+    as named: the whole venv is put back, and resolving it would lose the
+    venv. Any other link (~/bin/python -> /usr/bin/python3) is run by its real
+    path, which survives a sandbox that hides the dir the link sits in."""
+    p = Path(python)
+    return python if (p.parent.parent / "pyvenv.cfg").is_file() else str(p.resolve())
+
+
 def run_pytest(
     cwd: Path,
     python: str,
@@ -71,7 +80,7 @@ def run_pytest(
     (run_home / "tmp").mkdir()
     xml = cwd / ".agentbench-junit.xml"
     xml.unlink(missing_ok=True)
-    cmd = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+    cmd = [suite_python(python), "-m", "pytest", "-q", "-p", "no:cacheprovider",
            "--continue-on-collection-errors", f"--junitxml={xml}",
            *(extra_args or []), *(targets or [])]
     try:

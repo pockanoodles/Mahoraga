@@ -165,7 +165,9 @@ def build_task(bench: Bench, config: SuiteConfig, sha: str, runs: int = 1) -> Ta
         shutil.rmtree(d)
     shutil.rmtree(pristine_git(d), ignore_errors=True)
     d.parent.mkdir(parents=True, exist_ok=True)
-    git("clone", "-q", "--shared", "--no-checkout", str(bench.repo), str(d), cwd=d.parent)
+    # A local clone hardlinks the objects into its own .git: the gates run with
+    # the source repo hidden, and a --shared clone's objects live in it.
+    git("clone", "-q", "--no-checkout", str(bench.repo), str(d), cwd=d.parent)
     git("checkout", "-q", sha, cwd=d)
     if not git("rev-list", "--parents", "-n", "1", sha, cwd=d).split()[1:]:
         raise Drop("root commit: no parent to be the task base")

@@ -289,6 +289,22 @@ def test_a_test_that_reads_the_source_repo_is_gated_as_it_is_graded(tmp_path, co
     assert run_attempt(bench, config, task, FakeAgent("gold", apply_gold), "blind").resolved
 
 
+def test_a_test_that_runs_git_passes_the_confined_gates(tmp_path, config):
+    """The gates hide the source repo, so the clone they run in must hold its
+    own objects, or a test that reads git history fails only at mining."""
+    from backend.orchestrator.agentbench.agents import sandbox_applies
+    if not sandbox_applies():
+        pytest.skip("no OS sandbox applies here, so nothing is hidden at mining")
+    r = _calc_repo(tmp_path, "history")
+    # A collection hook runs in every gate, gate A's included, which runs in
+    # the clone before it's sealed.
+    _commit(r, "a conftest that reads git", {"conftest.py":
+        "import subprocess\n\nsubprocess.run(['git', 'log', '-1'], check=True, capture_output=True)\n"})
+    sha = _commit(r, "feat: add mul", {"calc/ops.py": MUL, "tests/test_mul.py": MUL_TEST})
+    [task], dropped = mine(Bench(r, root=tmp_path / "state"), config, [sha])
+    assert dropped == {}
+
+
 def test_a_test_that_flips_is_left_out_and_named(tmp_path, monkeypatch):
     r = _calc_repo(tmp_path, "coin", TESTS + _flips("coin"))
     sha = _commit(r, "feat: add mul", {"calc/ops.py": MUL, "tests/test_mul.py": MUL_TEST})

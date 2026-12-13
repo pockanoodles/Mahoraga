@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from .bank import Bench, Task, SuiteConfig
-from .proc import CRASH, git, passing, run_pytest
+from .proc import CRASH, git, located, passing, run_pytest
 
 
 def is_test_path(path: str) -> bool:
@@ -150,7 +150,7 @@ def suite_env(python: str) -> Path:
     """The environment a test interpreter runs in: its venv, the dir holding
     pyvenv.cfg, else the install it resolves to. Never just two levels up,
     which for ~/bin/python is the whole home."""
-    p = Path(python)
+    p = located(python)
     if (p.parent.parent / "pyvenv.cfg").is_file():
         return p.parent.parent.resolve()
     real = p.resolve()

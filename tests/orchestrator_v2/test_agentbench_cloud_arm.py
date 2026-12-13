@@ -414,7 +414,7 @@ def test_nothing_put_back_sits_above_what_is_hidden(tmp_path, monkeypatch):
         sandboxed(["sh"], [home], hidden=[home / "repo"])
 
 
-def test_a_test_interpreter_s_env_is_its_venv_or_its_install(tmp_path):
+def test_a_test_interpreter_s_env_is_its_venv_or_its_install(tmp_path, monkeypatch):
     from backend.orchestrator.agentbench.runner import suite_env
     venv = tmp_path / "proj" / ".venv"
     (venv / "bin").mkdir(parents=True)
@@ -431,6 +431,11 @@ def test_a_test_interpreter_s_env_is_its_venv_or_its_install(tmp_path):
     from backend.orchestrator.agentbench.runner import suite_python
     assert suite_python(str(venv / "bin" / "python")) == str(venv / "bin" / "python")
     assert suite_python(str(bare)) == str(Path(sys.executable).resolve())
+    # A bare name is found on PATH, as running it would, not in the working dir.
+    monkeypatch.setenv("PATH", str(bare.parent))
+    monkeypatch.chdir(tmp_path)
+    assert suite_python("python") == str(Path(sys.executable).resolve())
+    assert suite_env("python") == env
 
 
 @pytest.mark.needs_loopback

@@ -50,8 +50,18 @@ def suite_python(python: str) -> str:
     as named: the whole venv is put back, and resolving it would lose the
     venv. Any other link (~/bin/python -> /usr/bin/python3) is run by its real
     path, which survives a sandbox that hides the dir the link sits in."""
-    p = Path(python)
-    return python if (p.parent.parent / "pyvenv.cfg").is_file() else str(p.resolve())
+    p = located(python)
+    return str(p) if (p.parent.parent / "pyvenv.cfg").is_file() else str(p.resolve())
+
+
+def located(python: str) -> Path:
+    """`python` as a path: a bare name (`python3`) is looked up on PATH, as
+    running it would, never taken as a file in the working directory."""
+    if os.sep not in python:
+        found = shutil.which(python)
+        if found:
+            return Path(found)
+    return Path(python)
 
 
 def run_pytest(

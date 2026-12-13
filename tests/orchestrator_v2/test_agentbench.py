@@ -305,6 +305,26 @@ def test_a_test_that_runs_git_passes_the_confined_gates(tmp_path, config):
     assert dropped == {}
 
 
+def test_code_the_gates_run_cannot_rewrite_the_source_repos_objects(tmp_path, config):
+    """Gate A runs the repo's code in its clone before sealing. Nothing it
+    writes in the clone's .git may reach the source repository's files."""
+    r = _calc_repo(tmp_path, "scribble")
+    _commit(r, "a conftest that scribbles on git objects", {"conftest.py":
+        "import os, pathlib\n\n"
+        "for f in pathlib.Path('.git/objects').rglob('*'):\n"
+        "    if f.is_file() and len(f.name) == 38:\n"
+        "        os.chmod(f, 0o644)\n"
+        "        with open(f, 'ab') as out:\n"
+        "            out.write(b'scribbled')\n"})
+    sha = _commit(r, "feat: add mul", {"calc/ops.py": MUL, "tests/test_mul.py": MUL_TEST})
+    try:
+        mine(Bench(r, root=tmp_path / "state"), config, [sha])
+    except Exception:
+        pass  # the clone it scribbled on may not mine: only the source matters
+    fsck = subprocess.run(["git", "fsck", "--full"], cwd=r, capture_output=True, text=True)
+    assert fsck.returncode == 0, fsck.stdout + fsck.stderr
+
+
 def test_a_test_that_flips_is_left_out_and_named(tmp_path, monkeypatch):
     r = _calc_repo(tmp_path, "coin", TESTS + _flips("coin"))
     sha = _commit(r, "feat: add mul", {"calc/ops.py": MUL, "tests/test_mul.py": MUL_TEST})

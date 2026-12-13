@@ -30,12 +30,13 @@ const LOCALES = [
     unaffiliated: "Mahoraga is not affiliated with Anthropic, OpenAI, Alibaba, IBM or Ollama.",
     stay: "Stay",
     open: "Not yet decided",
-    answer: "Local hasn't caught up on any coding work measured so far.",
+    // The answer carries the claims' numbers, so it is matched by its shape.
+    answer: /^On a 16 GB laptop, local solves \d+% of real coding tasks\. Each one it takes off a cloud agent saves only \$\d+\.\d+, so it needs \d+% to pay for itself\.$/,
     mapRows: 4,
     h1: {
-      research: "Where has local AI caught up with the cloud?",
+      research: "What does it cost to keep coding AI on your own machines?",
       engine: "One pipeline, from a repository's history to a row of the map.",
-      install: "Run it on your own repository.",
+      install: "Early access: run it on your own repository.",
       privacy: "Privacy",
     },
   },
@@ -47,12 +48,12 @@ const LOCALES = [
     unaffiliated: "Mahoraga は Anthropic、OpenAI、Alibaba、IBM、Ollama のいずれとも提携していません。",
     stay: "継続",
     open: "未確定",
-    answer: "これまで測ったコーディングの仕事では、まだどこでも追いついていません。",
+    answer: /^16 GB のノートでは、ローカルが解ける実際のコーディングの仕事は \d+% です。クラウドのエージェントから 1 件引き取っても節約は \$\d+\.\d+ だけなので、元を取るには \d+% が必要です。$/,
     mapRows: 4,
     h1: {
-      research: "ローカルの AI は、どこでクラウドに追いついたのか。",
+      research: "コーディングの AI を自分のマシンに置いたままにすると、いくらかかるのか。",
       engine: "リポジトリの履歴から表の 1 行まで、ひとつのパイプラインで。",
-      install: "あなたのリポジトリで動かす。",
+      install: "先行公開：あなたのリポジトリで動かす。",
       privacy: "プライバシーポリシー",
     },
   },
@@ -114,7 +115,7 @@ async function shared(page, loc, name, tag) {
 async function research(page, loc, vp, tag) {
   // The question is the h1, in its own panel, and the dated answer follows it.
   check((await page.locator(".hero__question h1").count()) === 1, `${tag}: the question is the h1, in its own panel`);
-  check((await page.textContent(".hero__answer .hero__statement"))?.trim() === loc.answer, `${tag}: the answer follows the question`);
+  check(loc.answer.test((await page.textContent(".hero__answer .hero__statement"))?.trim() ?? ""), `${tag}: the answer follows the question`);
   // The map: one row per kind of work, each with a work label and four cells.
   const mapRows = await page.locator("#map .map__table tbody tr").count();
   check(mapRows === loc.mapRows, `${tag}: the map has ${loc.mapRows} rows (${mapRows})`);

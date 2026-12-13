@@ -1,52 +1,33 @@
 "use client";
 
-// The site's own bar (Design 03): mark and name at the left, its three pages in
-// the true centre, the log's last update, the language and the repository at
-// the right.
-// Over the research page's hero it is clear, and it frosts once the page
-// scrolls under it, which an IntersectionObserver on the hero decides, not a
-// scroll listener. The other pages have no hero, so there it starts frosted.
-import { useEffect, useRef, useState } from "react";
+// The site's own bar: a white bar with the mark and name at the left and the
+// three pages beside them, then the language, the repository and the one
+// button at the right. On a phone the pages fold into a menu.
+import { useEffect, useState } from "react";
 import type { Dict } from "@/content/copy";
 import { Mark } from "./Mark";
 
 export type NavLink = { href: string; label: string; current: boolean };
 
-// A function can't cross into a client component, so the date's label comes
-// formatted from the server, next to the date the <time> element carries, and
-// every href comes resolved for the page and language being served.
+// Every href comes resolved for the page and language being served.
 export function LocalNav({
   t,
-  updated,
-  updatedLabel,
   repo,
   home,
   links,
   other,
   hero,
+  cta,
 }: {
   t: Pick<Dict["nav"], "github" | "label">;
-  updated: string;
-  updatedLabel: string;
   repo: string;
   home: string;
   links: NavLink[];
   other: { href: string; label: string; lang: string };
   hero: boolean;
+  cta: { href: string; label: string };
 }) {
-  const bar = useRef<HTMLElement>(null);
-  const [overHero, setOverHero] = useState(hero);
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    const el = document.querySelector("[data-hero]");
-    if (!el || !bar.current) return;
-    const io = new IntersectionObserver(([e]) => setOverHero(e.isIntersecting), {
-      rootMargin: `-${bar.current.offsetHeight}px 0px 0px 0px`,
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -56,7 +37,7 @@ export function LocalNav({
   }, [open]);
 
   return (
-    <header ref={bar} className="lnav" data-clear={(overHero && !open) || undefined} data-open={open || undefined}>
+    <header className="lnav" data-open={open || undefined}>
       <div className="lnav__row">
         <a href={hero ? "#top" : home} className="lnav__brand" aria-label={hero ? `${t.label}, back to the top` : undefined}>
           <Mark size={22} />
@@ -70,14 +51,14 @@ export function LocalNav({
           ))}
         </nav>
         <div className="lnav__end">
-          <time className="lnav__meta" dateTime={updated}>
-            {updatedLabel}
-          </time>
           <a className="lnav__lang" href={other.href} hrefLang={other.lang} lang={other.lang}>
             {other.label}
           </a>
           <a className="lnav__gh" href={repo} target="_blank" rel="noreferrer">
             {t.github} <span aria-hidden>↗</span>
+          </a>
+          <a className="lnav__cta" href={cta.href}>
+            {cta.label}
           </a>
           <button
             type="button"

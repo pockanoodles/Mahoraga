@@ -33,7 +33,8 @@ export function Research({ t, locale }: { t: Dict; locale: Locale }) {
   const elsewhere = settings.arms.filter((a) => !a.machine.startsWith("Mac Studio"));
   if (elsewhere.length) throw new Error(`the settings lead says a Mac Studio ran every arm, not ${elsewhere.map((a) => a.machine).join(", ")}`);
   // The bar the lead measures them against is the hero's break-even line.
-  const bar = pct(num(claim(STANDING.breakeven), "breakeven_rate"));
+  const be = num(claim(STANDING.breakeven), "breakeven_rate");
+  const bar = pct(be);
   const price = STANDING.price;
   // The laptop's own rate, the setup the break-even bar is priced on.
   const rate = num(own, "rate");
@@ -58,7 +59,6 @@ export function Research({ t, locale }: { t: Dict; locale: Locale }) {
     <Shell t={t} locale={locale} page="research">
       {/* ── Hero: where local stands ── */}
       <section className="hero" data-hero aria-labelledby="hero-title">
-        <div className="hero__stage" aria-hidden />
         {/* The question the research answers is the page's main text, and the
             current answer sits under it, dated, as a paper states its finding. */}
         <div className="hero__text">
@@ -81,6 +81,13 @@ export function Research({ t, locale }: { t: Dict; locale: Locale }) {
           </p>
         </div>
         <div className="hero__chart">
+          {/* The laptop's own rate, large, as a balance reads over its chart,
+              with its distance to the break-even bar under it. */}
+          <div className="hero__value">
+            <p className="hero__figure-label">{t.hero.figureLabel}</p>
+            <p className="hero__figure">{pct(rate)}</p>
+            <p className="hero__delta">{t.hero.figure(points(be - rate), bar)}</p>
+          </div>
           <Standing t={t.standing} locale={locale} refs={[t.notes.ref(1), t.notes.ref(2)]} />
         </div>
         <div className="hero__cta">
@@ -98,7 +105,7 @@ export function Research({ t, locale }: { t: Dict; locale: Locale }) {
 
       {/* ── The map: one row per kind of work ── */}
       <section id="map" className="band" aria-labelledby="map-title">
-        <div className="band__body band__body--wide">
+        <div className="band__body">
           <Reveal>
             <h2 id="map-title" className="h2 center">
               {t.map.title}
@@ -114,7 +121,7 @@ export function Research({ t, locale }: { t: Dict; locale: Locale }) {
       {/* ── One task in full, once its run's rate is published ── */}
       {data.specimen && (
         <section id="task" className="band" aria-labelledby="task-title">
-          <div className="band__body band__body--wide">
+          <div className="band__body">
             <Reveal>
               <h2 id="task-title" className="h2 center">
                 {t.specimen.title}
@@ -130,7 +137,7 @@ export function Research({ t, locale }: { t: Dict; locale: Locale }) {
 
       {/* ── The setting that mattered ── */}
       <section id="settings" className="band" aria-labelledby="settings-title">
-        <div className="band__body band__body--wide">
+        <div className="band__body">
           <Reveal>
             <h2 id="settings-title" className="h2 center">
               {t.settings.title}
@@ -148,7 +155,7 @@ export function Research({ t, locale }: { t: Dict; locale: Locale }) {
 
       {/* ── The log ── */}
       <section id="log" className="band" aria-labelledby="log-title">
-        <div className="band__body band__body--wide">
+        <div className="band__body">
           <Reveal>
             <h2 id="log-title" className="h2 center">
               {t.log.title}

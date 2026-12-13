@@ -202,8 +202,8 @@ async function research(page, loc, vp, tag) {
   check(entries.every((e) => e.sources.length > 0 && e.sources.every((h) => h.startsWith(REPO))), `${tag}: every entry links its sources in the repository`);
   check((await page.locator('#log a[href="/mahoraga/log.xml"]').count()) === 1, `${tag}: the log links its feed`);
   if (vp.width > 900) {
-    const updated = await page.getAttribute(".lnav__meta", "datetime");
-    check(updated === dates[0], `${tag}: the bar's update date is the newest entry's (${updated})`);
+    const updated = await page.getAttribute(".side__updated time", "datetime");
+    check(updated === dates[0], `${tag}: the panel's update date is the newest entry's (${updated})`);
   }
 
   // Footnote markers point at notes that exist.
@@ -211,14 +211,6 @@ async function research(page, loc, vp, tag) {
   const missing = [];
   for (const r of refs) if (!(await page.locator(r).count())) missing.push(r);
   check(refs.length > 0 && missing.length === 0, `${tag}: every footnote marker has its note`);
-
-  // The bar is clear over the hero and frosts once the page is under it.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(300);
-  check((await page.getAttribute(".lnav", "data-clear")) !== null, `${tag}: the bar is clear over the hero`);
-  await page.evaluate(() => window.scrollTo(0, document.querySelector("[data-hero]").getBoundingClientRect().bottom + window.scrollY));
-  await page.waitForTimeout(300);
-  check((await page.getAttribute(".lnav", "data-clear")) === null, `${tag}: the bar frosts past the hero`);
   return entries.length;
 }
 
@@ -295,7 +287,6 @@ for (const loc of LOCALES) {
       const res = await page.goto(BASE + pathOf(loc, name), { waitUntil: "networkidle" });
       check(res?.status() === 200, `${tag}: page answers 200`);
       // A page without the hero opens under a bar that is already frosted.
-      if (name !== "research") check((await page.getAttribute(".lnav", "data-clear")) === null, `${tag}: the bar starts frosted`);
       await shared(page, loc, name, tag);
       if (name === "research") logCount = await research(page, loc, vp, tag);
       if (name === "engine") await engine(page, loc, tag);

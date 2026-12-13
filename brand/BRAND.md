@@ -6,14 +6,13 @@ can disagree with a reason instead of a hex.
 
 ## The idea
 
-Mahoraga is an engine that keeps measuring whether local coding AI is worth it on real
-code, and the landing page is its log. Each entry answers with a measurement and its
+Mahoraga is an engine that keeps measuring what it costs to keep coding AI on your own
+machines, and the landing page is its log. Each entry answers with a measurement and its
 uncertainty, and the corrections and voided runs stay in the log next to the findings. The
 page opens on the latest answer and the chart behind it, so a reader meets the result before
-the method. The look follows from that. It is calm and exact, and its one colour marks the
-share of work local can take. Spacing comes from ui-master Design 03 ("Studio"), which is the
-spacing Kaito picked on 2026-10-12. The landing page sits on the same black as the rest of
-kaitosoeno.com, so it continues the site instead of interrupting it.
+the method. The look follows from that: calm and exact, laid out like a brokerage client
+portal since 2026-12-13 (see Colour). Spacing comes from ui-master Design 03 ("Studio"),
+which is the spacing Kaito picked on 2026-10-12.
 
 ## Mark
 
@@ -30,24 +29,31 @@ follows the OS theme).
 
 ## Colour
 
+The look since 2026-12-13 is a brokerage client portal: the screen founders and investors
+already read money on. It replaced the amber-on-black, Apple-like stage, because the page's
+job is now a cost question ("the price of going local") and the portal is where that kind of
+figure is read: a white page, a summary panel at the left, sections as cards with title rows,
+and one big figure with its delta.
+
 | Token | Light | Dark | Job |
 |---|---|---|---|
-| `--mh-stage` | `#fcfcfa` | `#000000` | Landing page and hero stage |
-| `--mh-bg` | `#fcfcfa` | `#0b0a09` | App window |
-| `--mh-surface` | `#f6f5f3` | `#141211` | Sidebar, grouped panels |
-| `--mh-raised` | `#ffffff` | `#1d1b19` | Inputs, popovers |
-| `--mh-line` / `-strong` | `#e4e3e0` / `#cfcdca` | `#282624` / `#3d3a37` | Hairlines |
-| `--mh-ink` | `#161311` (18.5:1) | `#f5f3f0` (19.0:1) | Text |
-| `--mh-muted` | `#55524e` (7.8:1) | `#b4b0ac` (9.8:1) | Secondary text |
-| `--mh-faint` | `#76726e` (4.8:1) | `#8c8884` (6.0:1) | Tertiary text, labels |
-| `--mh-accent` | `#bf5504` (4.7:1) | `#f79643` (9.4:1) | "Local" |
-| `--mh-danger` | `#c9302d` | `#f2716a` | Errors only |
+| `--mh-stage` / `--mh-bg` | `#ffffff` | `#08090b` / `#0e1013` | Page, cards |
+| `--mh-surface` | `#f5f6f8` | `#15181c` | Sidebar, grouped panels, hover |
+| `--mh-raised` | `#ffffff` | `#1c2025` | Inputs, popovers |
+| `--mh-line` / `-strong` | `#e2e4e8` / `#c8ccd2` | `#2a2e34` / `#3d424a` | Hairlines |
+| `--mh-ink` | `#1d2025` (16.3:1) | `#f2f4f7` (17.3:1) | Text |
+| `--mh-muted` | `#59606a` (6.4:1) | `#b3b8bf` (9.6:1) | Secondary text |
+| `--mh-faint` | `#6b717a` (4.9:1) | `#8b919a` (6.0:1) | Tertiary text, labels |
+| `--mh-accent` | `#1f62d6` (5.6:1) | `#5b9cff` (6.9:1) | What you can act on |
+| `--mh-up` / `--mh-down` | `#117a36` / `#d42f37` | `#3fbf6a` / `#f2716a` | A figure's direction |
+| `--mh-fill` | `#eef0f3` | `#23272d` | Tags, chart tracks |
+| `--mh-danger` | `#d42f37` | `#f2716a` | Errors only |
 
-Contrast is against `--mh-bg` (light) and `#000` (dark). The accent was sampled from the
-amber-on-black terminal look recorded as Mahoraga's palette, pulled toward terracotta, at
-oklch chroma 0.15. **One accent, and it means "local"**: the resolved share of tasks, the
-measured interval, the verdict word, the lit spoke, and keyboard focus. Status that is not
-"local could take this" is carried by shape and ink weight, never by a second colour.
+Contrast is against `--mh-bg`, and every light text colour also clears 4.5:1 on
+`--mh-surface`. **One accent, and it is blue**: links, buttons, the selected tab, keyboard
+focus, the lit spoke, and the measured share of work local can take. **Red and green say
+which side of its line a figure is on** (below the break-even, a cloud lead), as a
+portfolio's day change does. They are never decoration, and nothing else is coloured.
 
 ## Type
 
@@ -55,26 +61,24 @@ Geist for everything that is read and Geist Mono for anything a machine prints (
 SHAs, model tags, tables of figures). Both are SIL OFL and self-hosted, so the app makes no
 font request to anyone.
 
-- Display: 600, tracking tightening with size (-0.02em at 32px, -0.035em at 72px+),
-  leading 1.05 or below at hero sizes. This departs from Design 03's regular-weight display
-  on purpose, since the brief asked for an Apple-like page and SF-style display type is set
-  semibold.
-- Body 16–18px at 400 with 1.5 leading. Labels 11–12px at 500, uppercase, `0.12em`.
+- Display: 500, set like a portal's figures rather than a poster: the question at 22–28px
+  and the big figure at 40–52px, tracking -0.015em to -0.02em, leading 1.05–1.25.
+- Body 15px at 400 with 1.5 leading. Labels 12–13px in sentence case, as a portal labels its fields.
 - Figures are tabular wherever they line up in a column.
 
 ## Space and shape
 
-Design 03, verbatim: the 4 → 128px ladder, one gutter (16px, 32px from 640px), outer gaps
-at least three times inner gaps, one idea per screen on the landing page, a corner-anchored
-hero. Controls are 48px pills (32px in the app's dense toolbars). Panels are 18px-radius
-soft rectangles, one level deep and never nested. No shadows. Depth on the landing page comes
-from lighting (the stage), and in the app from the surface steps.
+Design 03's 4 → 128px ladder still sets the spacing. The shape follows the portal:
 
-Corners are concentric, as Apple's are. A control in a panel's corner keeps the corner's
-centre, so its radius is the panel's less the gap between them, never below
-`--mh-radius-floor` (the code panel's tabs sit 12px into an 18px corner, so they are 6px). A
-pill inside a pill is concentric when its inset is the difference of the two radii, which is
-why the install commands are 44px capsules around a 32px copy button.
+- Cards and buttons are square-cut at 3px (`--mh-radius-panel`, `--mh-radius-control`).
+  Buttons are 40px high.
+- Pills are kept for chips, the outlined shortcuts in the summary panel.
+- A section is a white card whose heading is its title row, ruled off by a hairline.
+- No shadows and no stage lighting. Depth comes from hairlines and the surface step.
+
+The site's layout is a fixed white bar (64px) with the pages beside the name, a 300px
+summary panel at the left that collapses, and a sticky row of the page's sections as tabs,
+underlined in the accent. On a phone the page comes first and the summary follows it.
 
 ## Motion
 

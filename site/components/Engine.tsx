@@ -23,7 +23,7 @@ export function Engine({ t, locale }: { t: Dict; locale: Locale }) {
     <Shell t={t} locale={locale} page="engine">
       {/* ── The engine ── */}
       <section id="engine" className="band screen page-head" aria-labelledby="engine-title">
-        <div className="band__body band__body--wide">
+        <div className="band__body">
           <Reveal>
             <h1 id="engine-title" className="h2 center">
               {t.engine.title}
@@ -54,7 +54,7 @@ export function Engine({ t, locale }: { t: Dict; locale: Locale }) {
 
       {/* ── The first probe, replayed ── */}
       <section id="settle" className="band" aria-labelledby="settle-title">
-        <div className="band__body band__body--wide">
+        <div className="band__body">
           <Reveal>
             <h2 id="settle-title" className="h2 center">
               {t.engine.replayTitle}

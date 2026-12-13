@@ -7,9 +7,12 @@ import { REPO_URL } from "@/lib/data";
 import { PAGES, pagePath, type Page } from "@/lib/routes";
 import { Footer } from "./Footer";
 import { LocalNav } from "./LocalNav";
+import { PanelToggle } from "./PanelToggle";
+import { SidePanel } from "./SidePanel";
+import { SubTabs } from "./SubTabs";
 
 export function Shell({ t, locale, page, children }: { t: Dict; locale: Locale; page: Page; children: React.ReactNode }) {
-  const { updated, github, label } = t.nav;
+  const { github, label, cta } = t.nav;
   const links = PAGES.map((p) => ({ href: pagePath(locale, p), label: t.nav[p], current: p === page }));
   const other =
     locale === "en"
@@ -20,15 +23,25 @@ export function Shell({ t, locale, page, children }: { t: Dict; locale: Locale; 
     <>
       <LocalNav
         t={{ github, label }}
-        updated={UPDATED}
-        updatedLabel={updated(UPDATED)}
         repo={REPO_URL}
         home={pagePath(locale, "research")}
         links={links}
         other={other}
         hero={page === "research"}
+        cta={{ href: pagePath(locale, "install"), label: cta }}
       />
-      <main id="top">{children}</main>
+      {/* The portal: the shared side panel at the left, and the page's own
+          tabs over its sections at the right. */}
+      <div className="portal">
+        <SidePanel t={t} locale={locale} updated={UPDATED} />
+        <div className="portal__main">
+          <div className="portal__tabs">
+            <PanelToggle collapse={t.panel.collapse} expand={t.panel.expand} />
+            {page !== "privacy" && <SubTabs tabs={t.tabs[page]} label={t.nav[page]} />}
+          </div>
+          <main id="top">{children}</main>
+        </div>
+      </div>
       <Footer t={t} locale={locale} page={page} />
       <site-menu lang={locale} />
     </>

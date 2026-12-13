@@ -81,7 +81,7 @@ def _ask(proxy: egress.Proxy, request: bytes) -> tuple[socket.socket, bytes]:
 # ── the proxy ─────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("over_unix", [False, True])
+@pytest.mark.parametrize("over_unix", [False, pytest.param(True, marks=pytest.mark.needs_unix_socket)])
 @pytest.mark.needs_loopback
 def test_the_proxy_tunnels_to_an_allowed_host_and_counts_the_bytes(over_unix):
     with Echo() as echo:
@@ -115,6 +115,7 @@ def test_the_proxy_refuses_and_records_everything_else():
 
 
 @pytest.mark.needs_loopback
+@pytest.mark.needs_unix_socket
 def test_the_relay_carries_a_unix_socket_to_its_one_target():
     with Echo() as echo, egress.Relay("127.0.0.1", echo.port, _short_dir() / "r.sock") as relay:
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -125,6 +126,7 @@ def test_the_relay_carries_a_unix_socket_to_its_one_target():
 
 
 @pytest.mark.needs_loopback
+@pytest.mark.needs_unix_socket
 def test_the_bridge_turns_a_loopback_port_into_the_socket_outside():
     with socket.socket() as probe:  # a free port; the bridge binds it next
         probe.bind(("127.0.0.1", 0))

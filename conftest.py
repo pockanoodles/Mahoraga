@@ -85,16 +85,45 @@ def _probe_loopback() -> str:
     return ""
 
 
+_unix_socket_skip_reason = None  # None: not probed yet; "": works; else why not
+
+
+def _probe_unix_socket() -> str:
+    """Empty when a unix socket can bind in the temp directory the tests use,
+    else the bind error. A sandbox can allow loopback ports and still refuse this."""
+    import shutil
+    import socket
+    where = tempfile.mkdtemp(prefix="mh-probe-")
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.bind(os.path.join(where, "p.sock"))
+    except OSError as exc:
+        return f"can't bind a unix socket: {exc}"
+    finally:
+        shutil.rmtree(where, ignore_errors=True)
+    return ""
+
+
+def _skip_marked(items, marker: str, reason: str) -> None:
+    if reason:
+        skip = pytest.mark.skip(reason=reason)
+        for item in items:
+            if item.get_closest_marker(marker):
+                item.add_marker(skip)
+
+
 def pytest_collection_modifyitems(config, items):
-    global _sandbox_skip_reason, _loopback_skip_reason
+    global _sandbox_skip_reason, _loopback_skip_reason, _unix_socket_skip_reason
     marked = [i for i in items if i.get_closest_marker("needs_loopback")]
     if marked:
         if _loopback_skip_reason is None:
             _loopback_skip_reason = _probe_loopback()
-        if _loopback_skip_reason:
-            skip = pytest.mark.skip(reason=_loopback_skip_reason)
-            for item in marked:
-                item.add_marker(skip)
+        _skip_marked(marked, "needs_loopback", _loopback_skip_reason)
+    marked = [i for i in items if i.get_closest_marker("needs_unix_socket")]
+    if marked:
+        if _unix_socket_skip_reason is None:
+            _unix_socket_skip_reason = _probe_unix_socket()
+        _skip_marked(marked, "needs_unix_socket", _unix_socket_skip_reason)
     marked = [i for i in items if i.get_closest_marker("needs_sandbox_exec")]
     if not marked:
         return

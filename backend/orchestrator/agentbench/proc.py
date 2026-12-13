@@ -24,6 +24,14 @@ def git(*args: str, cwd: Path, check: bool = True) -> str:
 _PASSED_ENV = ("PATH", "LANG", "LANGUAGE")
 
 
+# The rules graded code runs under. A task records the version its gates ran
+# under and an attempt the version it was graded under, so a change of rules
+# never mixes in one verdict. 0: before 2026-12-13, bare, with the harness's
+# environment and HOME. 1: confined (`confined`), allowlisted environment, a
+# fresh HOME per run.
+GRADING = 1
+
+
 def graded_env(home: Path) -> dict[str, str]:
     """The environment tests run in: an allowlist, never the harness's own."""
     env = {k: v for k, v in os.environ.items()

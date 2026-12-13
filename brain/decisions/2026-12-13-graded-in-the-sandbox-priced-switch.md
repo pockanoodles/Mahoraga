@@ -69,10 +69,21 @@ sandbox applies, where only the allowlist and the fresh HOME hold.
 
 ## Consequences
 
-- Benches mined before today were gated with the old environment. A pass-to-pass test that
-  needed the network or a harness variable now fails at grading and reads as a regression.
-  Published rows are recorded attempts and aren't regraded, so none change. A new batch
-  should be mined under this code (batch 2 will be).
+- Benches mined before today were gated with the old environment, where a pass-to-pass
+  test could need the network or a harness variable. Grading them under the new rules
+  unchecked would count such a test against the model, and pool old-rule attempts with
+  new ones. So the rules carry a version (`proc.GRADING`, 1 from today; 0 before), each
+  task the version its gates ran under (`Task.graded`) and each attempt the version it
+  was graded under (`Attempt.grading`). `run_attempt` refuses a task gated under older
+  rules. `run_matrix` brings it current first (`mine.bring_current`, Kaito's choice of
+  2026-12-13 over refusing until a separate command ran, or shipping the gap): its gates
+  run again under the new rules, and its attempts move to `attempts/graded-v0/`, kept and
+  out of every count, which opens its cells again. If the real fix still holds, the task
+  is stamped current; if not, it leaves for `dropped.json` with the reason. Evidence
+  refuses to pool attempts of two gradings, as it already refused two tiers, so a bench
+  half re-run has no verdict until the night finishes it. Published rows are recorded
+  attempts and don't change; a bench's live view loses its old attempts the first time
+  anything new runs on it.
 - A test that kept state in HOME across runs no longer can. The harness's own flaky-test
   fixture counted its runs there and now counts in the clone.
 - `PROTOCOL.md`'s table of pending guards loses two rows: grading outside the sandbox, and
@@ -85,4 +96,8 @@ Tests: `test_graded_code_sees_none_of_the_harness_environment`,
 `test_nothing_an_agent_writes_in_git_runs_or_outlives_its_attempt`,
 `test_a_switch_must_clear_the_break_even_not_just_a_high_floor`,
 `test_an_unpriced_cloud_never_gets_a_switch`, `test_headroom_alone_never_becomes_a_switch`,
-`test_a_test_that_reads_the_source_repo_is_gated_as_it_is_graded`.
+`test_a_test_that_reads_the_source_repo_is_gated_as_it_is_graded`,
+`test_an_old_task_is_rechecked_and_its_old_attempts_kept_apart`,
+`test_an_old_task_whose_gates_no_longer_hold_is_set_aside`,
+`test_a_verdict_never_pools_attempts_graded_under_different_rules`,
+`test_an_interpreter_linked_from_a_hidden_dir_still_grades`.

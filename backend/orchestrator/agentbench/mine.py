@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from .bank import Bench, Task, SuiteConfig
-from .proc import CRASH, git, located, passing, run_pytest
+from .proc import CRASH, GRADING, git, located, passing, run_pytest
 
 
 def is_test_path(path: str) -> bool:
@@ -267,7 +267,100 @@ def build_task(bench: Bench, config: SuiteConfig, sha: str, runs: int = 1) -> Ta
         sha=sha, base=base, subject=subject, body=body, committed=committed,
         gold_src=gold_src, gold_lines=gold_lines, test_files=tests, f2p=f2p, p2p=p2p,
         gate_runs=runs, flaky=sorted(flaky), gold_fails=sorted(gold_fails),
+        graded=GRADING,
     )
+
+
+def bring_current(bench: Bench, config: SuiteConfig, task: Task) -> str | None:
+    """Make a task gated under older grading rules gradable under today's.
+
+    Its gates run again under today's rules (`recheck`). Its attempts, graded
+    under the old rules, move to `attempts/graded-v<old>/` either way: kept,
+    never pooled with attempts graded under today's, and their cells open
+    again. If the gates still hold, the task is stamped current and None is
+    returned; if not, it leaves the bench for `dropped` with the reason, which
+    is returned."""
+    why = recheck(bench, config, task)
+    set_apart(bench, task)
+    tasks = bench.load_tasks()
+    if why is None:
+        for t in tasks:
+            if t.sha == task.sha:
+                t.graded = GRADING
+        task.graded = GRADING
+        bench.save_tasks(tasks)
+        return None
+    bench.save_tasks([t for t in tasks if t.sha != task.sha])
+    dropped = (json.loads(bench.dropped_path.read_text())
+               if bench.dropped_path.exists() else {})
+    dropped[task.sha] = f"re-checked under grading v{GRADING}: {why}"
+    bench.dropped_path.write_text(json.dumps(dropped, indent=1))
+    return why
+
+
+def recheck(bench: Bench, config: SuiteConfig, task: Task) -> str | None:
+    """Run a task's gates again in its clone under today's grading: None if
+    they still hold (every f2p test fails without the real fix and passes with
+    it, every p2p test passes both ways, in each of its gate runs), else why
+    not. The task's tests and base don't change, so its f2p and p2p don't."""
+    d = bench.clone(task.sha)
+    if not d.exists():
+        return "its clone is gone"
+    restore_git(d, task.base)
+    git("reset", "-q", "--hard", task.base, cwd=d)
+    git("clean", "-qfdx", cwd=d)
+    hidden, readable = confinement(bench, config)
+    runs = max(1, task.gate_runs)
+
+    def runs_of(targets: list[str] | None) -> list[dict[str, str]]:
+        return [run_pytest(d, config.python, bench.home, targets, config.pytest_args,
+                           hidden=hidden, readable=readable) for _ in range(runs)]
+
+    def check(results: list[dict[str, str]], when: str, passes: list[str],
+              fails: list[str], may_crash: bool = False) -> str | None:
+        if not may_crash and (crashed := next((r[CRASH] for r in results if CRASH in r), None)):
+            return f"{when}, the tests do not run ({crashed[-200:]!r})"
+        if lost := {t for r in results for t in passes if r.get(t) != "pass"}:
+            return f"{when}, {_some(lost)} no longer passed"
+        if won := {t for r in results for t in fails if r.get(t) == "pass"}:
+            return f"{when}, {_some(won)} passed"
+        return None
+
+    # At the base, as gate B: the targets may not even import (crash), but
+    # none passes; the suite runs, its p2p passing.
+    if why := (check(runs_of(task.test_files), "without the fix", [], task.f2p, may_crash=True)
+               or check(runs_of(None), "at the base", task.p2p, task.f2p)):
+        return why
+    # The real fix, from the source repo (the sealed clone no longer holds the
+    # commit): every change outside its tests, as build_task applied it.
+    changes = [line.split("\t") for line in
+               git("diff", "--name-status", "--no-renames", f"{task.sha}^", task.sha,
+                   cwd=bench.repo).splitlines()]
+    src = [p for _, p in changes if not is_test_path(p)]
+    fix = subprocess.run(["git", "diff", "--binary", "--no-renames", f"{task.sha}^", task.sha,
+                          "--", *src], cwd=bench.repo, capture_output=True, check=True).stdout
+    try:
+        applied = subprocess.run(["git", "apply", "--binary", "-"], cwd=d, input=fix,
+                                 capture_output=True)
+        if applied.returncode:
+            return "the real fix no longer applies to the task base"
+        targets_fix, suite_fix = runs_of(task.test_files), runs_of(None)
+    finally:
+        git("reset", "-q", "--hard", task.base, cwd=d)
+        git("clean", "-qfdx", cwd=d)
+    return (check(targets_fix, "with the real fix", task.f2p, [])
+            or check(suite_fix, "with the real fix", task.p2p, []))
+
+
+def set_apart(bench: Bench, task: Task) -> None:
+    """Move a task's attempts, counted and degraded, under
+    `attempts/graded-v<its grading>/`: kept, and out of every count."""
+    to = bench.attempts / f"graded-v{task.graded}"
+    for src in (bench.attempts, bench.attempts / "degraded"):
+        for f in src.glob(f"*__{task.sha}__r*") if src.exists() else ():
+            dest = to / f.relative_to(bench.attempts)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            f.rename(dest)
 
 
 def seal(d: Path, repo: Path, parent: str) -> str:

@@ -42,7 +42,8 @@ from backend.orchestrator.agentbench.host import (Power, parse_idle, parse_power
                                                   parse_wired)
 from backend.orchestrator.agentbench.report import outcome, render, summarise
 from backend.orchestrator.agentbench.runner import (
-    LIMIT_SLACK, UsageLimited, arm_name, load_attempts, load_degraded, prompt_for, run_attempt,
+    LIMIT_SLACK, UsageLimited, arm_name, load_attempts, load_degraded, open_cells, prompt_for,
+    run_attempt,
     run_matrix, without_trailers,
 )
 from backend.orchestrator.cli.commands.agentbench import app as agentbench_app, parse_until
@@ -592,6 +593,64 @@ def test_run_matrix_resumes(mined, repo):
     names = sorted(p.name for p in mined.attempts.iterdir())
     assert names == [f"fake_qwen3.5_latest__blind__{repo['shas']['mul']}__r0.{ext}"
                      for ext in ("json", "log", "patch")]
+
+
+def _gated_under_old_rules(bench, **changes):
+    tasks = bench.load_tasks()
+    for t in tasks:
+        t.graded = 0
+        for k, v in changes.items():
+            setattr(t, k, v)
+    bench.save_tasks(tasks)
+    for f in bench.attempts.glob("*.json"):
+        rec = json.loads(f.read_text())
+        f.write_text(json.dumps({k: v for k, v in rec.items() if k != "grading"}))
+
+
+def test_an_old_task_is_rechecked_and_its_old_attempts_kept_apart(mined, repo):
+    from backend.orchestrator.agentbench.proc import GRADING
+    sha = repo["shas"]["mul"]
+    agent = FakeAgent("m", apply_gold)
+    run_matrix(mined, [agent], ["blind"])
+    _gated_under_old_rules(mined)
+    (old,) = mined.load_tasks()
+    with pytest.raises(ValueError, match="grading v0"):
+        run_attempt(mined, mined.load_config(), old, agent, "blind")
+    assert open_cells(mined, [agent], ["blind"]) == (1, 1)  # its old attempt doesn't fill it
+    (new,) = run_matrix(mined, [agent], ["blind"])
+    assert new.resolved and new.grading == GRADING
+    assert [t.graded for t in mined.load_tasks()] == [GRADING]
+    kept = mined.attempts / "graded-v0"
+    assert sorted(p.name for p in kept.iterdir()) == [
+        f"fake_m__blind__{sha}__r0.{ext}" for ext in ("json", "log", "patch")]
+    assert [a.grading for a in load_attempts(mined)] == [GRADING]
+
+
+def test_an_old_task_whose_gates_no_longer_hold_is_set_aside(mined, repo):
+    sha = repo["shas"]["mul"]
+    agent = FakeAgent("m", apply_gold)
+    run_matrix(mined, [agent], ["blind"])
+    # A p2p test that doesn't pass under today's rules (here: doesn't exist).
+    (t,) = mined.load_tasks()
+    _gated_under_old_rules(mined, p2p=t.p2p + ["tests/test_ops.py::test_gone"])
+    notes = []
+    assert run_matrix(mined, [agent], ["blind"], note=notes.append) == []
+    assert mined.load_tasks() == []
+    why = json.loads(mined.dropped_path.read_text())[sha]
+    assert "re-checked under grading v1" in why and "test_gone" in why
+    assert notes and "set aside" in notes[0]
+    assert (mined.attempts / "graded-v0" / f"fake_m__blind__{sha}__r0.json").exists()
+    assert load_attempts(mined) == []
+
+
+def test_a_verdict_never_pools_attempts_graded_under_different_rules(mined, repo):
+    from backend.orchestrator.audit.evidence import from_benches
+    agent = FakeAgent("m", apply_gold)
+    run_matrix(mined, [agent], ["blind"], repeats=2)
+    f = next(mined.attempts.glob("*__r0.json"))
+    f.write_text(json.dumps({**json.loads(f.read_text()), "grading": 0}))
+    with pytest.raises(ValueError, match="grading v0, v1"):
+        from_benches([mined], arm_name(agent), "blind")
 
 
 def test_repeats_are_separate_attempts_and_report_stability(mined, repo):

@@ -185,6 +185,24 @@ def test_switch_needs_both_a_high_floor_and_nearly_all_work_deferrable():
     assert decide(strong, a, Billing.api(150)).call == SWITCH
 
 
+def test_a_switch_must_clear_the_break_even_not_just_a_high_floor():
+    strong = ev(38)
+    assert strong.rate.lo >= 0.8
+    a = Assumptions(tasks_per_month=200, deferrable_share=0.95)
+    v = decide(strong, a, Billing.api(2))  # $0.01 a cloud task: local can't pay
+    assert not (v.call == SWITCH and v.confident)
+    assert v.call == STAY
+
+
+def test_an_unpriced_cloud_never_gets_a_switch():
+    a = Assumptions(tasks_per_month=200, deferrable_share=0.95)
+    flat = pricing.plan("claude-max-5x")
+    for billing in (Billing.api(0), Billing.subscription(flat, None)):
+        v = decide(ev(40), a, billing)
+        assert v.call != SWITCH and not v.confident
+        assert "can't be priced" in v.reason
+
+
 # ── Subscriptions ─────────────────────────────────────────────────────────────
 
 

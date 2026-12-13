@@ -185,14 +185,12 @@ def _decide(ev: Evidence, a: Assumptions, billing: Billing, cloud: CloudSide | N
                        f"Only {ev.rate.tasks} tasks were measured, which is too few to decide, "
                        f"so mine more tasks before trusting any call.",
                        ev, a, billing, sensitivity=[hw])
-    if a.deferrable_share >= 0.9 and ev.rate.lo >= 0.8:
-        return Verdict(SWITCH, True,
-                       f"Local resolves at least {ev.rate.lo:.0%} of tasks and nearly all of "
-                       "your work can wait for it.", ev, a, billing, sensitivity=[hw])
     if billing.kind == "api":
         v = _decide_api(ev, a, billing, cloud)
     else:
         v = _decide_subscription(ev, a, billing)
+    if a.deferrable_share >= 0.9 and ev.rate.lo >= 0.8:
+        v = _switch(ev, a, billing, cloud, v)
     if time_bound(ev.timed_out, ev.failed):
         # A timeout only lowers the rate, so a split or switch read off it
         # stands, while a stay may be the machine's speed talking.
@@ -203,6 +201,36 @@ def _decide(ev: Evidence, a: Assumptions, billing: Billing, cloud: CloudSide | N
             v.reason = (f"{ev.timed_out} of {ev.failed} failed attempts ran out of time, so "
                         "the resolve rate is a floor set by this machine's speed. " + v.reason)
     v.sensitivity.append(hw)
+    return v
+
+
+def priced(a: Assumptions, b: Billing, cloud: CloudSide | None) -> bool:
+    """Whether the cloud side has a price local could save: a positive price
+    per task on an API bill, or a tier below a plan with known capacities."""
+    if b.kind == "api":
+        return cloud_price(a, b, cloud) > 0
+    return (b.plan is not None and b.lower is not None
+            and bool(b.plan.capacity_vs_pro and b.lower.capacity_vs_pro))
+
+
+def _switch(ev: Evidence, a: Assumptions, b: Billing, cloud: CloudSide | None,
+            v: Verdict) -> Verdict:
+    """A switch is a split that goes all the way, so it must clear the same
+    break-even: only a confident split, priced at the interval's low end,
+    becomes one. A strong rate never stands in for a price."""
+    strong = (f"Local resolves at least {ev.rate.lo:.0%} of tasks and nearly all of your "
+              "work can wait for it")
+    if not priced(a, b, cloud):
+        v.confident = False
+        v.reason = (f"{strong}, but the cloud side has no price here, so a switch can't be "
+                    "priced and isn't recommended. " + v.reason)
+        return v
+    if v.call == SPLIT and v.confident:
+        v.call = SWITCH
+        v.reason = f"{strong}, and it clears the break-even. " + v.reason
+        return v
+    v.sensitivity.insert(0, f"{strong}, but it doesn't clear the break-even at the interval's "
+                            "low end, so it isn't a switch.")
     return v
 
 

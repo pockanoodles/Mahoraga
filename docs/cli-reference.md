@@ -438,6 +438,19 @@ agent can reach any port on localhost, which includes Ollama, and nothing off th
 machine. The cloud arm reaches only its proxy on either system. Your repository is
 read-only to the agent.
 
+**Grading** runs under the same sandbox, with no network at all. The tests may run
+code the agent wrote, so they get an allowlisted environment (`PATH`, the locale, and a
+`HOME` and `TMPDIR` made fresh for each run and deleted after it) and can write only to
+the task's checkout and that HOME. The source repository and the bench root are hidden
+from them as from the agent. Mining's gate runs the same way, so a task is gated exactly
+as it is graded. Each attempt starts from a checkout reset to the task base with every
+untracked and ignored file removed. Before the harness itself runs git in a checkout, its
+`.git` is replaced by a clean copy holding only the task base and its history, so no
+config, hook, branch or stash an agent wrote there runs or reaches the next attempt. Where no sandbox can apply, including when Mahoraga
+itself runs inside another sandbox, the tests run bare under the environment allowlist
+alone. Reads of world-readable system files and kernel-level escapes are outside what
+this covers.
+
 Without a sandbox the isolation checks fail. `tonight` then queues nothing, a queued job
 fails, and `run` stops unless you pass `--force`, which leaves local arms only their own
 HOME. The cloud arm refuses to start even then.

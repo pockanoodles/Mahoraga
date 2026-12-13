@@ -12,6 +12,7 @@ import dataclasses
 
 import itertools
 import json
+import socket
 import subprocess
 import sys
 import time
@@ -35,6 +36,7 @@ from backend.orchestrator.agentbench.mine import (
 )
 from backend.orchestrator.agentbench.grade import TEST_VERIFIED, Grade
 from backend.orchestrator.agentbench.guard import Guard
+from backend.orchestrator.agentbench.proc import run_pytest
 from backend.orchestrator.agentbench.stats import plan, task_rate, tasks_needed, wilson
 from backend.orchestrator.agentbench.host import (Power, parse_idle, parse_power, parse_sysctl_int,
                                                   parse_wired)
@@ -242,9 +244,9 @@ MUL_TEST = "from calc.ops import mul\n\n\ndef test_mul():\n    assert mul(3, 4) 
 
 def _flips(name: str) -> str:
     """A test that passes on even runs and fails on odd ones. It counts its
-    runs in HOME, which every mining run shares."""
-    return (f"\n\ndef test_{name}():\n    import os, pathlib\n"
-            f"    p = pathlib.Path(os.environ['HOME']) / 'flips-{name}'\n"
+    runs in the clone, which mining's runs share; each run's HOME is fresh."""
+    return (f"\n\ndef test_{name}():\n    import pathlib\n"
+            f"    p = pathlib.Path('.flips-{name}')\n"
             f"    n = int(p.read_text()) if p.exists() else 0\n"
             f"    p.write_text(str(n + 1))\n    assert n % 2 == 0\n")
 
@@ -352,6 +354,111 @@ def test_clone_is_reset_after_an_attempt(mined, config, repo):
     task = _task(mined, repo)
     run_attempt(mined, config, task, FakeAgent("oops", fix_and_break), "blind")
     assert _git(mined.clone(task.sha), "status", "--porcelain") == ""
+
+
+def test_a_file_attempt_one_leaves_is_gone_in_attempt_two(mined, config, repo):
+    task, seen = _task(mined, repo), []
+
+    def litter(clone, sha):
+        (clone / "left-behind.txt").write_text("from attempt 1")
+
+    def look(clone, sha):
+        seen.append((clone / "left-behind.txt").exists())
+
+    run_attempt(mined, config, task, FakeAgent("a", litter), "blind")
+    run_attempt(mined, config, task, FakeAgent("b", look), "blind")
+    assert seen == [False]
+
+
+def test_nothing_an_agent_writes_in_git_runs_or_outlives_its_attempt(mined, config, repo, tmp_path):
+    """The harness runs git in the clone after the agent, outside the sandbox:
+    `git status` would run a planted fsmonitor, and restoring a touched test
+    would run a planted post-checkout hook."""
+    task, seen = _task(mined, repo), []
+    ran = tmp_path / "ran-outside"
+    evil = tmp_path / "evil.sh"
+    evil.write_text(f"#!/bin/sh\ntouch {ran}\nexit 1\n")
+    evil.chmod(0o755)
+
+    def plant(clone, sha):
+        apply_gold(clone, sha)
+        edit_tests(clone, sha)  # so the harness checks the test file back out
+        _git(clone, "-c", "user.name=a", "-c", "user.email=a@a", "commit", "-qam", "agent's commit")
+        (clone / "calc/ops.py").write_text((clone / "calc/ops.py").read_text() + "\n# stashed\n")
+        _git(clone, "stash", "-q")
+        # Planted last, so the fake agent's own git calls above don't run it.
+        _git(clone, "config", "core.fsmonitor", str(evil))
+        hook = clone / ".git" / "hooks" / "post-checkout"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text(evil.read_text())
+        hook.chmod(0o755)
+
+    def look(clone, sha):
+        fsmonitor = subprocess.run(["git", "config", "--get", "core.fsmonitor"], cwd=clone,
+                                   capture_output=True, text=True).stdout.strip()
+        seen.append((fsmonitor,
+                     (clone / ".git/hooks/post-checkout").exists(),
+                     _git(clone, "stash", "list"),
+                     _git(clone, "log", "--format=%s", "-1")))
+
+    a = run_attempt(mined, config, task, FakeAgent("a", plant), "blind")
+    assert not ran.exists()
+    assert a.resolved and "calc/ops.py" in a.edited_files  # a committed edit still counts
+    run_attempt(mined, config, task, FakeAgent("b", look), "blind")
+    assert seen == [("", False, "", "agentbench task base")]
+    assert not ran.exists()
+
+
+# ── Grading confinement ───────────────────────────────────────────────────────
+
+
+def _graded(tmp_path: Path, body: str, **kw) -> dict[str, str]:
+    d = tmp_path / "graded"
+    d.mkdir(exist_ok=True)
+    (d / "test_it.py").write_text(body)
+    return run_pytest(d, sys.executable, tmp_path / "home", **kw)
+
+
+def test_graded_code_sees_none_of_the_harness_environment(tmp_path, monkeypatch):
+    # Unconditional: the allowlist holds even where no OS sandbox applies.
+    monkeypatch.setenv("MAHORAGA_CANARY", "leaked")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-canary")
+    r = _graded(tmp_path, "import os\n\ndef test_env():\n"
+                          "    assert 'MAHORAGA_CANARY' not in os.environ\n"
+                          "    assert 'ANTHROPIC_API_KEY' not in os.environ\n"
+                          f"    assert os.environ['HOME'] != {str(Path.home())!r}\n")
+    assert r == {"test_it::test_env": "pass"}
+
+
+def test_each_graded_run_gets_a_fresh_home(tmp_path):
+    body = ("import os, pathlib\n\ndef test_home():\n"
+            "    p = pathlib.Path(os.environ['HOME']) / 'left'\n"
+            "    assert not p.exists()\n    p.write_text('x')\n")
+    assert _graded(tmp_path, body) == {"test_it::test_home": "pass"}
+    assert _graded(tmp_path, body) == {"test_it::test_home": "pass"}
+    assert list((tmp_path / "home").iterdir()) == []
+
+
+@pytest.mark.needs_loopback
+def test_graded_code_has_no_network_and_cant_read_hidden_paths(tmp_path):
+    from backend.orchestrator.agentbench.agents import sandbox_applies
+    if not sandbox_applies():
+        pytest.skip("no OS sandbox applies here (sandbox-exec or bwrap), so only the "
+                    "environment allowlist isolates graded code")
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "answer.txt").write_text("42")
+    with socket.socket() as srv:
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+        port = srv.getsockname()[1]
+        r = _graded(tmp_path, "import socket\n\nimport pytest\n\n"
+                              "def test_net():\n    with pytest.raises(OSError):\n"
+                              f"        socket.create_connection(('127.0.0.1', {port}), 2)\n\n"
+                              "def test_read():\n    with pytest.raises(OSError):\n"
+                              f"        open({str(source / 'answer.txt')!r}).read()\n",
+                    hidden=[source])
+    assert r == {"test_it::test_net": "pass", "test_it::test_read": "pass"}
 
 
 def test_feedback_condition_passes_the_target_test_command(mined, config, repo):

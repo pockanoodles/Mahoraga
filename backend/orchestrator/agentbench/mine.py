@@ -135,6 +135,7 @@ def build_task(bench: Bench, config: SuiteConfig, sha: str, runs: int = 1) -> Ta
     d = bench.clone(sha)
     if d.exists():
         shutil.rmtree(d)
+    shutil.rmtree(pristine_git(d), ignore_errors=True)
     d.parent.mkdir(parents=True, exist_ok=True)
     git("clone", "-q", "--shared", "--no-checkout", str(bench.repo), str(d), cwd=d.parent)
     git("checkout", "-q", sha, cwd=d)
@@ -269,6 +270,48 @@ def seal(d: Path, repo: Path, parent: str) -> str:
     return base
 
 
+def pristine_git(d: Path) -> Path:
+    """Where the clean `.git` for clone `d` is kept: beside it, under the
+    bench root, which an agent can neither read nor write."""
+    return d.with_name(d.name + ".git-pristine")
+
+
+def restore_git(d: Path, base: str) -> None:
+    """Swap clone `d`'s `.git` for a clean one holding `base` and its history.
+
+    An agent can write anything in its clone, `.git` included: a
+    `core.fsmonitor` command, a hook, a `.git` file pointing elsewhere. The
+    harness runs git there after the attempt, outside the sandbox, and git
+    would run those. So before any of that, `.git` is replaced whole by a copy
+    built from `base` alone. The working tree, which holds the attempt's
+    edits, is left as it is, and they read as changes against `base`.
+
+    The copy is made once per base, by fetching `base` into a new repository.
+    Only objects reachable from it cross, and none of the clone's config,
+    hooks, refs or stash."""
+    keep = pristine_git(d)
+    if not (keep.is_dir() and git(f"--git-dir={keep}", "rev-parse", "HEAD",
+                                  cwd=d.parent, check=False).strip() == base):
+        building = d.with_name(d.name + ".git-building")
+        shutil.rmtree(building, ignore_errors=True)
+        git("init", "-q", str(building), cwd=d.parent)
+        git("fetch", "-q", "--no-tags",
+            "--upload-pack", "git -c uploadpack.allowAnySHA1InWant=true upload-pack",
+            str(d), base, cwd=building)
+        git("update-ref", "HEAD", base, cwd=building)
+        git("read-tree", base, cwd=building)
+        (building / ".git" / "FETCH_HEAD").unlink(missing_ok=True)
+        shutil.rmtree(keep, ignore_errors=True)
+        (building / ".git").rename(keep)
+        shutil.rmtree(building)
+    dot = d / ".git"
+    if dot.is_symlink() or dot.is_file():
+        dot.unlink()
+    elif dot.exists():
+        shutil.rmtree(dot)
+    shutil.copytree(keep, dot, symlinks=True)
+
+
 def leaks(d: Path, sha: str) -> list[str]:
     """How the clone `d` could show an agent commit `sha`, the answer. Empty =
     sealed."""
@@ -341,6 +384,7 @@ def reseal(bench: Bench, progress: Callable[[str, str], None] = lambda sha, msg:
             continue
         if not leaks(d, t.sha):
             continue
+        restore_git(d, t.base)  # attempts ran in this clone: none of their .git runs here
         tree = git("rev-parse", f"{t.base}^{{tree}}", cwd=d).strip()
         git("reset", "-q", "--hard", t.base, cwd=d)
         git("clean", "-qfdx", cwd=d)

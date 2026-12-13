@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING, Callable, Iterable
 from .agents import DEFAULT_NUM_CTX, Agent, AgentRun
 from .bank import Bench, SuiteConfig, Task, from_record
 from .grade import TEST_VERIFIED, Grader, TestGrader
-from .mine import is_test_path
+from .mine import is_test_path, restore_git
 from .proc import git
 
 if TYPE_CHECKING:
@@ -167,6 +167,9 @@ def _next_degraded_try(bench: Bench, arm: str, cond: str, sha: str, rep: int) ->
 
 
 def _reset(clone: Path, base: str) -> None:
+    """The clone as the task left it: a clean `.git` (`restore_git`), then the
+    tree at `base` with every untracked and ignored file gone."""
+    restore_git(clone, base)
     git("reset", "-q", "--hard", base, cwd=clone)
     git("clean", "-qfdx", "-e", ".aider.tags.cache.*", cwd=clone)
 
@@ -284,6 +287,8 @@ def run_attempt(bench: Bench, config: SuiteConfig, task: Task, agent: Agent,
             run = agent.attempt(clone, prompt_for(task), test_cmd=test_cmd, timeout=timeout,
                                 hidden=hidden, readable=readable)
 
+    # Before the harness runs git in the clone: nothing the agent wrote in .git runs.
+    restore_git(clone, task.base)
     status = git("status", "--porcelain", "--untracked-files=all", cwd=clone)
     edited = sorted({line[3:].strip().strip('"') for line in status.splitlines()
                      if not _NOT_AN_EDIT.search(line[3:])})
@@ -296,7 +301,7 @@ def run_attempt(bench: Bench, config: SuiteConfig, task: Task, agent: Agent,
         else:
             (clone / f).unlink(missing_ok=True)
 
-    g = (grader or TestGrader()).grade(clone, task, config, bench.home)
+    g = (grader or TestGrader(*confinement(bench, config))).grade(clone, task, config, bench.home)
 
     arm = arm_name(agent)
     attempt = Attempt(

@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import Sequence
 
 CRASH = "__crash__"  # result key for a run that produced no per-test results
 
@@ -16,6 +19,32 @@ def git(*args: str, cwd: Path, check: bool = True) -> str:
     return r.stdout
 
 
+# The only variables graded code inherits. Anything else in the harness's
+# environment (API keys, tokens, a developer's settings) stays out of it.
+_PASSED_ENV = ("PATH", "LANG", "LANGUAGE")
+
+
+def graded_env(home: Path) -> dict[str, str]:
+    """The environment tests run in: an allowlist, never the harness's own."""
+    env = {k: v for k, v in os.environ.items()
+           if k in _PASSED_ENV or k.startswith("LC_")}
+    return {**env, "HOME": str(home), "TMPDIR": str(home / "tmp"),
+            "PYTHONDONTWRITEBYTECODE": "1"}
+
+
+def confined(cmd: list[str], cwd: Path, home: Path, hidden: Sequence[Path] = (),
+             readable: Sequence[Path] = ()) -> list[str]:
+    """`cmd` under the agents' OS sandbox, with no network at all: writes only
+    to the clone and this run's HOME, the user's credentials and `hidden`
+    unreadable. Where no sandbox applies (no sandbox-exec or bwrap, or inside
+    another sandbox that refuses a nested one) it runs bare, and the
+    environment allowlist is the only isolation left."""
+    from .agents import sandbox_applies, sandboxed
+    if not sandbox_applies():
+        return cmd
+    return sandboxed(cmd, [cwd, home], hidden, readable, loopback=[])
+
+
 def run_pytest(
     cwd: Path,
     python: str,
@@ -23,26 +52,35 @@ def run_pytest(
     targets: list[str] | None = None,
     extra_args: list[str] | None = None,
     timeout: float = 900,
+    hidden: Sequence[Path] = (),
+    readable: Sequence[Path] = (),
 ) -> dict[str, str]:
     """Run pytest; return {nodeid: 'pass'|'fail'|'skip'}.
+
+    The code under test may be AI-written, so it runs confined (`confined`),
+    with an allowlisted environment and a HOME of its own under `home`, made
+    fresh for this run and removed after it: nothing one run leaves there
+    reaches the next.
 
     `--continue-on-collection-errors` matters: a test for a module the task
     hasn't written yet can't import, and must not hide the rest of the suite.
     A run with no per-test results returns {CRASH: <output tail>}.
     """
     home.mkdir(parents=True, exist_ok=True)
+    run_home = Path(tempfile.mkdtemp(prefix="run-", dir=home))
+    (run_home / "tmp").mkdir()
     xml = cwd / ".agentbench-junit.xml"
     xml.unlink(missing_ok=True)
     cmd = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider",
            "--continue-on-collection-errors", f"--junitxml={xml}",
            *(extra_args or []), *(targets or [])]
-    env = {**os.environ, "HOME": str(home), "PYTHONDONTWRITEBYTECODE": "1"}
     try:
-        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
-                           timeout=timeout, env=env)
-    except subprocess.TimeoutExpired:
-        return {CRASH: "timeout"}
-    try:
+        try:
+            r = subprocess.run(confined(cmd, cwd, run_home, hidden, readable), cwd=cwd,
+                               capture_output=True, text=True, timeout=timeout,
+                               env=graded_env(run_home))
+        except subprocess.TimeoutExpired:
+            return {CRASH: "timeout"}
         if not xml.exists():
             return {CRASH: (r.stdout + r.stderr)[-1500:]}
         results = {}
@@ -54,6 +92,7 @@ def run_pytest(
         return results or {CRASH: (r.stdout + r.stderr)[-1500:]}
     finally:
         xml.unlink(missing_ok=True)
+        shutil.rmtree(run_home, ignore_errors=True)
 
 
 def passing(results: dict[str, str]) -> set[str]:

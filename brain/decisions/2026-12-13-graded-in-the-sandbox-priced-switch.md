@@ -1,0 +1,84 @@
+# ADR 2026-12-13 — Grading runs in the sandbox, and a switch must be priced
+
+## Status
+Accepted (2026-12-13). Roadmap item R3 of the December audit (`docs/audit-2026-12.md`, local),
+built from scout ad6p's brief in desk job tbbe. Kaito chose R3 for the break.
+
+## Context
+
+Two findings from the December audit and Codex's read of `PROTOCOL.md` (#108) stood between
+Mahoraga and anyone else's repository.
+
+**I2: grading ran unconfined.** `proc.run_pytest` ran the tests that grade an attempt with the
+harness's whole environment (`{**os.environ, ...}`), no sandbox and a HOME shared across every
+run of a bench. The tests import the code the agent wrote, so an attempt's code ran with the
+user's API keys in its environment, the network open and write access to the whole account.
+The agent itself was sandboxed. The code it left behind was not.
+
+**I1: a switch skipped the price.** `verdict._decide` returned a confident SWITCH whenever
+local's interval floor was at least 80% and 90% of the work could wait, before any pricing.
+Against Claude Haiku 5.5 at about a cent a task, local at 85% costs more than the cloud in
+triage time alone, and the verdict still said switch.
+
+**Found while building it: the harness ran the agent's git.** After an attempt the harness
+runs `git status`, `git diff` and `git checkout` in the clone, outside any sandbox and with
+its own environment (the cloud arm's token included). The agent can write the clone's `.git`.
+A `core.fsmonitor` command in `.git/config` runs on `git status`, and a `post-checkout` hook
+runs when the harness checks a touched test file back out. Both were confirmed on a scratch
+repository. Stashes, branches and commits an agent left also outlived its attempt, which is
+how Opus's 11-05 stash reached Sonnet's and Haiku's attempts on 11-08.
+
+## Decision
+
+1. **The grader uses the agents' sandbox, with no network at all.** `run_pytest` wraps the
+   command in `agents.sandboxed()` with `loopback=[]` (macOS `sandbox-exec`, Linux `bwrap`).
+   Writes go only to the clone and a HOME made fresh for each run and deleted after it. The
+   default grader hides what the agent can't see (`runner.confinement`: the source repo and
+   the bench root). Mining's gates run the same way, so a task is gated exactly as it is graded.
+2. **The environment is an allowlist**: `PATH`, the locale, and the run's own `HOME` and
+   `TMPDIR`, plus `PYTHONDONTWRITEBYTECODE`. `TMPDIR` is beyond the brief's list because
+   without it Python's temp files fall back to `/tmp`, which the macOS profile doesn't let
+   the tests write.
+3. **Where no sandbox can apply, grading runs bare under the allowlist.** That covers machines
+   with neither tool and Mahoraga running inside another sandbox (ops' builders), which macOS
+   refuses to nest. `agents.sandbox_applies()` probes once by running `true` under the same
+   wrapper. Refusing to grade there instead would stop every builder from running the suite,
+   and an agent run without a sandbox is already refused unless forced.
+4. **A switch is a split that goes all the way, so it clears the same break-even.** The
+   strong-rate condition now upgrades only a confident SPLIT, which is priced at the
+   interval's low end. Anything else keeps its call and gains a sensitivity line saying why it
+   isn't a switch. With no price (an API price of $0 per task, or a plan with no tier below or
+   no capacities) the call is made unconfident and its reason says a switch can't be priced.
+
+5. **The clone's `.git` is replaced whole before the harness runs git there**
+   (`mine.restore_git`): after every attempt, and in each reset. The clean copy is built
+   once per task base by fetching `base` into a new repository, so only objects reachable
+   from it cross, and none of the clone's config, hooks, refs or stash. It is kept beside
+   the clone under the bench root, which the agent can't read or write. The working tree is
+   untouched, so an attempt's edits read as changes against `base`. An edit the agent
+   committed now counts, where before it read as no edit.
+
+## What this doesn't cover
+
+Reads of world-readable system files; escapes from the kernel or the sandbox itself;
+`sandbox-exec` being deprecated by Apple (it still works on macOS 26); any machine where no
+sandbox applies, where only the allowlist and the fresh HOME hold.
+
+## Consequences
+
+- Benches mined before today were gated with the old environment. A pass-to-pass test that
+  needed the network or a harness variable now fails at grading and reads as a regression.
+  Published rows are recorded attempts and aren't regraded, so none change. A new batch
+  should be mined under this code (batch 2 will be).
+- A test that kept state in HOME across runs no longer can. The harness's own flaky-test
+  fixture counted its runs there and now counts in the clone.
+- `PROTOCOL.md`'s table of pending guards loses two rows: grading outside the sandbox, and
+  clones reused across attempts and arms (each attempt now starts from a clean `.git`, then
+  `git reset --hard` and `git clean -fdx`).
+
+Tests: `test_graded_code_sees_none_of_the_harness_environment`,
+`test_each_graded_run_gets_a_fresh_home`, `test_graded_code_has_no_network_and_cant_read_hidden_paths`,
+`test_a_file_attempt_one_leaves_is_gone_in_attempt_two`,
+`test_nothing_an_agent_writes_in_git_runs_or_outlives_its_attempt`,
+`test_a_switch_must_clear_the_break_even_not_just_a_high_floor`,
+`test_an_unpriced_cloud_never_gets_a_switch`.

@@ -32,7 +32,8 @@ from fastapi import APIRouter, HTTPException
 from ..agentbench import manifest, ollama
 from ..agentbench.agents import AGENTS, is_cloud_arm
 from ..agentbench.bank import Bench, Task, bench_root, find_benches
-from ..agentbench.report import ArmSummary, degraded_note, outcome, precision_plan, summarise
+from ..agentbench.report import (ArmSummary, counted, degraded_note, outcome, precision_plan,
+                                 summarise)
 from ..agentbench.runner import Attempt, load_attempts, load_degraded
 from ..audit import pricing
 from ..audit.evidence import cloud_from_benches, from_benches
@@ -262,7 +263,7 @@ def bench_detail(bench_id: str) -> dict[str, Any]:
         "tasks": [_task(t) for t in d.tasks],
         "dropped": _dropped(d.bench),
         "arms": [_arm(a) for a in arms],
-        "matrix": _matrix(d.tasks, d.attempts),
+        "matrix": _matrix(d.tasks, counted(d.attempts)),
         "degraded_note": degraded_note(d.degraded),
         "runs": [_run(m, d.bench) for m in d.manifests],
     }

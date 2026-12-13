@@ -692,8 +692,12 @@ def test_a_summary_counts_one_grading_and_says_what_it_left_out(mined, repo):
     f.write_text(json.dumps({**json.loads(f.read_text()), "grading": ""}))
     (s,) = summarise(mined.load_tasks(), load_attempts(mined))
     assert (s.n, s.grading, s.older_grading) == (1, grading(), 1)
-    assert "1 attempts graded under rules older than" in render(mined.load_tasks(),
-                                                                 load_attempts(mined))
+    out = render(mined.load_tasks(), load_attempts(mined), manifests=[])
+    assert "1 attempts graded under rules older than" in out
+    # The grid and the receipts count what the summary does: one attempt, not two.
+    sha = repo["shas"]["mul"][:10]
+    assert next(line for line in out.splitlines() if line.startswith(sha)).split()[3] == "resolved"
+    assert "2 counted" not in out
 
 
 def test_a_verdict_never_pools_attempts_graded_under_different_rules(mined, repo):

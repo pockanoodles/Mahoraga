@@ -96,6 +96,15 @@ def precision_plan(s: ArmSummary) -> Plan:
     return plan(s.interval, TARGET_HALF_WIDTH, s.median_minutes or 1.0, cells=1)
 
 
+def counted(attempts: list[Attempt]) -> list[Attempt]:
+    """The attempts a report counts: each arm and condition's under its newest
+    grading rules. A bench part-way through its re-check holds older ones too,
+    which never pool with these (`ArmSummary.older_grading`)."""
+    newest = {k: newest_grading({a.grading for a in attempts if (a.arm, a.cond) == k})
+              for k in {(a.arm, a.cond) for a in attempts}}
+    return [a for a in attempts if a.grading == newest[(a.arm, a.cond)]]
+
+
 def summarise(tasks: list[Task], attempts: list[Attempt]) -> list[ArmSummary]:
     by_sha = {t.sha: t for t in tasks}
     groups: dict[tuple[str, str], list[Attempt]] = defaultdict(list)
@@ -104,8 +113,8 @@ def summarise(tasks: list[Task], attempts: list[Attempt]) -> list[ArmSummary]:
             groups[(a.arm, a.cond)].append(a)
     out = []
     for (arm, cond), every in sorted(groups.items()):
-        grading = newest_grading({a.grading for a in every})
-        rows = [a for a in every if a.grading == grading]
+        rows = counted(every)
+        grading = rows[0].grading
         multi = [a for a in rows if len(by_sha[a.sha].gold_src) > 1]
         per_task: dict[str, list[bool]] = defaultdict(list)
         for a in rows:
@@ -242,6 +251,7 @@ def render(tasks: list[Task], attempts: list[Attempt],
            degraded: list[Attempt] | None = None,
            manifests: list[dict] | None = None) -> str:
     summaries = summarise(tasks, attempts)
+    attempts = counted(attempts)  # the grid and the receipts count what the summaries do
     note = degraded_note(degraded or [])
     if not summaries:
         return "\n".join(filter(None, ["no attempts yet — run `mahoraga audit run`", note]))

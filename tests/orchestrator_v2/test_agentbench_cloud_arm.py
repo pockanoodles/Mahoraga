@@ -81,7 +81,8 @@ def _ask(proxy: egress.Proxy, request: bytes) -> tuple[socket.socket, bytes]:
 # ── the proxy ─────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("over_unix", [False, True])
+@pytest.mark.parametrize("over_unix", [False, pytest.param(True, marks=pytest.mark.needs_unix_socket)])
+@pytest.mark.needs_loopback
 def test_the_proxy_tunnels_to_an_allowed_host_and_counts_the_bytes(over_unix):
     with Echo() as echo:
         unix = _short_dir() / "p.sock" if over_unix else None
@@ -99,6 +100,7 @@ def test_the_proxy_tunnels_to_an_allowed_host_and_counts_the_bytes(over_unix):
     assert json.loads(proxy.log_lines())["type"] == "egress"
 
 
+@pytest.mark.needs_loopback
 def test_the_proxy_refuses_and_records_everything_else():
     with egress.Proxy(["api.anthropic.com:443"]) as proxy:
         s, status = _ask(proxy, b"CONNECT github.com:443 HTTP/1.1\r\nHost: github.com\r\n\r\n")
@@ -112,6 +114,8 @@ def test_the_proxy_refuses_and_records_everything_else():
     assert proxy.summary()["egress_refused"] == 2
 
 
+@pytest.mark.needs_loopback
+@pytest.mark.needs_unix_socket
 def test_the_relay_carries_a_unix_socket_to_its_one_target():
     with Echo() as echo, egress.Relay("127.0.0.1", echo.port, _short_dir() / "r.sock") as relay:
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -121,6 +125,8 @@ def test_the_relay_carries_a_unix_socket_to_its_one_target():
         s.close()
 
 
+@pytest.mark.needs_loopback
+@pytest.mark.needs_unix_socket
 def test_the_bridge_turns_a_loopback_port_into_the_socket_outside():
     with socket.socket() as probe:  # a free port; the bridge binds it next
         probe.bind(("127.0.0.1", 0))
@@ -135,6 +141,7 @@ def test_the_bridge_turns_a_loopback_port_into_the_socket_outside():
     assert out.stdout.strip() == "via-bridge"
 
 
+@pytest.mark.needs_loopback
 def test_the_bridge_exits_with_its_commands_status():
     out = subprocess.run([sys.executable, "-I", str(BRIDGE), "--", sys.executable, "-c",
                           "raise SystemExit(7)"], timeout=30)
@@ -343,6 +350,7 @@ def fake_claude(tmp_path, monkeypatch):
     return agent, seen
 
 
+@pytest.mark.needs_loopback
 def test_claude_runs_clean_through_the_proxy(fake_claude, tmp_path):
     agent, seen = fake_claude
     run = agent.attempt(tmp_path, "Fix it.", test_cmd=["pytest", "t.py"], timeout=60)
@@ -363,6 +371,7 @@ def test_claude_runs_clean_through_the_proxy(fake_claude, tmp_path):
     assert run.cost_usd == 0.4321 and run.extra["egress_tunnels"] == 0
 
 
+@pytest.mark.needs_loopback
 def test_each_claude_attempt_starts_from_an_empty_home(fake_claude, tmp_path):
     agent, seen = fake_claude
     for _ in range(2):
@@ -424,6 +433,7 @@ def test_a_test_interpreter_s_env_is_its_venv_or_its_install(tmp_path):
     assert suite_python(str(bare)) == str(Path(sys.executable).resolve())
 
 
+@pytest.mark.needs_loopback
 def test_claude_cut_off_by_the_limit_timed_out_and_did_not_crash(fake_claude, tmp_path,
                                                                  monkeypatch):
     agent, _ = fake_claude
@@ -506,6 +516,7 @@ def fake_local_claude(tmp_path, monkeypatch):
     return agent, seen, derived
 
 
+@pytest.mark.needs_loopback
 def test_a_local_claude_attempt_reaches_ollama_and_nothing_else(fake_local_claude, tmp_path):
     agent, seen, derived = fake_local_claude
     run = agent.attempt(tmp_path, "Fix it.", test_cmd=None, timeout=5400)
@@ -540,6 +551,7 @@ def test_a_local_claude_attempt_reaches_ollama_and_nothing_else(fake_local_claud
 # ── end to end, in the real sandbox ───────────────────────────────────────────
 
 
+@pytest.mark.needs_sandbox_exec
 @pytest.mark.skipif(not has_sandbox(), reason="needs sandbox-exec or bubblewrap")
 def test_inside_the_sandbox_only_the_proxy_leads_out(tmp_path, monkeypatch):
     """A stand-in `claude` that tries the proxy to an allowed host, the proxy to
@@ -603,6 +615,7 @@ print(json.dumps({{"type": "result", "is_error": False, "num_turns": 1, "total_c
     assert run.cost_usd == 0.01 and run.crashed == ""
 
 
+@pytest.mark.needs_sandbox_exec
 @pytest.mark.skipif(not has_sandbox(), reason="needs sandbox-exec or bubblewrap")
 def test_inside_the_sandbox_a_local_claude_reaches_only_ollama(tmp_path, monkeypatch):
     """A stand-in `claude` that tries Ollama at ANTHROPIC_BASE_URL, another
@@ -663,6 +676,7 @@ print(json.dumps({{"type": "result", "is_error": False, "num_turns": 1, "total_c
     assert (asked["host"], asked["port"], asked["allowed"]) == ("statsig.anthropic.com", 443, False)
 
 
+@pytest.mark.needs_sandbox_exec
 @pytest.mark.skipif(not has_sandbox(), reason="needs sandbox-exec or bubblewrap")
 def test_inside_the_sandbox_aider_s_tries_to_leave_are_named(tmp_path, monkeypatch):
     """A stand-in `aider` that asks the proxy for litellm's price list, tries

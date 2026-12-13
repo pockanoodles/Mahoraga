@@ -129,12 +129,12 @@ def adapter_registry():
 
 
 @pytest.fixture
-def router(adapter_registry):
+def router(adapter_registry, tmp_path):
     return BanditRouter(
         strategy="linucb",
         registry=adapter_registry,
         logger=DecisionLogger(db_path=Path(":memory:")),
-        state_path=Path("/tmp/test_cascade_bandit_state.json"),
+        state_path=tmp_path / "bandit_state.json",
     )
 
 

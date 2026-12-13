@@ -110,7 +110,7 @@ def _make_pass_verifier() -> Verifier:
     return v
 
 
-def _make_router_with_memory_db() -> BanditRouter:
+def _make_router_with_memory_db(tmp_path: Path) -> BanditRouter:
     """Return a BanditRouter wired to an in-memory decision log.
 
     Uses a temp Path for state so save_state() does not write ~/.mahoraga-v2/.
@@ -122,7 +122,7 @@ def _make_router_with_memory_db() -> BanditRouter:
         strategy="linucb",
         registry=adapter_reg,
         logger=logger,
-        state_path=Path("/tmp/test_bandit_state.json"),
+        state_path=tmp_path / "bandit_state.json",
     )
     return router
 
@@ -154,13 +154,13 @@ def adapter_registry():
 
 
 @pytest.fixture
-def router(adapter_registry):
+def router(adapter_registry, tmp_path):
     logger = DecisionLogger(db_path=Path(":memory:"))
     r = BanditRouter(
         strategy="linucb",
         registry=adapter_registry,
         logger=logger,
-        state_path=Path("/tmp/test_bandit_state.json"),
+        state_path=tmp_path / "bandit_state.json",
     )
     return r
 

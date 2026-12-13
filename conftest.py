@@ -54,21 +54,32 @@ def _default_state_home(monkeypatch):
     monkeypatch.delenv("MAHORAGA_HOME", raising=False)
 
 
-_SANDBOX_PROBE = ["sandbox-exec", "-p", "(version 1)(allow default)", "true"]
 _sandbox_skip_reason = None  # None: not probed yet; "": works; else why not
 
 
 def _probe_sandbox_exec() -> str:
-    """Empty when sandbox-exec can apply a profile here, else the reason it can't.
-    macOS refuses sandbox_apply from inside any sandbox (ops' builder sandbox)."""
+    """Empty when this platform's agent sandbox applies here, or when it has
+    none (agents then run bare, and these tests with them); else why it can't.
+    macOS refuses sandbox_apply from inside any sandbox (ops' builder sandbox),
+    and bwrap needs user namespaces the host may not grant."""
+    import shutil
     import subprocess
+    import sys
+    if sys.platform == "darwin":
+        # A deny rule, as the agents' profile has: inside a permissive sandbox
+        # macOS still applies a bare (allow default), and refuses this.
+        probe = ["sandbox-exec", "-p", "(version 1)(allow default)(deny network-outbound)", "true"]
+    elif shutil.which("bwrap"):
+        probe = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "true"]
+    else:
+        return ""
     try:
-        done = subprocess.run(_SANDBOX_PROBE, capture_output=True, text=True, timeout=30)
+        done = subprocess.run(probe, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError) as exc:
-        return f"sandbox-exec unavailable: {exc}"
+        return f"{probe[0]} unavailable: {exc}"
     if done.returncode == 0:
         return ""
-    return f"sandbox-exec can't apply here: {(done.stderr or '').strip() or f'exit {done.returncode}'}"
+    return f"{probe[0]} can't apply here: {(done.stderr or '').strip() or f'exit {done.returncode}'}"
 
 
 _loopback_skip_reason = None  # None: not probed yet; "": works; else why not

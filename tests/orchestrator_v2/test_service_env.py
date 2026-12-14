@@ -143,6 +143,33 @@ def test_rendered_plist_is_valid_and_carries_settings(monkeypatch, tmp_path):
     assert "LimitLoadToSessionType" not in parsed
 
 
+def test_a_job_runs_the_program_it_names(monkeypatch, tmp_path):
+    """The router installs `orch serve` through this machinery: the plist runs
+    the job's own program from the interpreter's bin, not `mahoraga`."""
+    import plistlib
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "orch").write_text("")
+    monkeypatch.setattr(service.sys, "executable", str(bin_dir / "python"))
+    monkeypatch.setattr(service, "_SERVICE_ENV_FILE", tmp_path / "absent.env")
+    monkeypatch.setattr(service, "_domain", lambda: "gui/501")
+    job = service.Job("com.mahoraga.orch", ("serve",), tmp_path / "server.log",
+                      workdir=tmp_path, program="orch")
+    parsed = plistlib.loads(service.render_plist(job).encode())
+    assert parsed["ProgramArguments"] == [str(bin_dir / "orch"), "serve"]
+    assert parsed["WorkingDirectory"] == str(tmp_path)
+    assert service.Job("x", (), tmp_path / "x.log").program == "mahoraga"
+
+
+def test_a_program_not_beside_the_interpreter_is_looked_for_in_its_own_checkout(monkeypatch, tmp_path):
+    monkeypatch.setattr(service.sys, "executable", str(tmp_path / "elsewhere" / "python"))
+    router = service.Job("com.mahoraga.orch", ("serve",), tmp_path / "s.log", workdir=tmp_path, program="orch")
+    assert service._program_bin(router) == tmp_path / ".venv" / "bin" / "orch"
+    worker = service.Job("w", ("agentbench", "worker"), tmp_path / "w.log", workdir=tmp_path)
+    assert service._program_bin(worker) == service._PROJECT_ROOT / ".venv" / "bin" / "mahoraga"
+
+
 def test_without_a_gui_login_the_job_loads_in_the_background_domain(monkeypatch, tmp_path):
     """Over ssh on a machine someone else is logged in to, gui/<uid> doesn't
     exist, and a LaunchAgent without the Background session type fails to
@@ -226,7 +253,7 @@ def test_install_waits_for_the_old_job_to_exit_before_loading(monkeypatch, tmp_p
 
     job = service.Job(label="com.example.w", args=["worker"], log=tmp_path / "w.log")
     monkeypatch.setattr(type(job), "plist", property(lambda self: tmp_path / "w.plist"))
-    monkeypatch.setattr(service, "_orch_bin", lambda: Path(sys.executable))
+    monkeypatch.setattr(service, "_program_bin", lambda job: Path(sys.executable))
     monkeypatch.setattr(service, "_domain", lambda: "user/502")
     events: list[str] = []
     listed = iter([True, True, True, False])  # installed, then tearing down, then gone

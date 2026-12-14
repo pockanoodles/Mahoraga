@@ -114,7 +114,7 @@ def test_an_install_that_crash_loops_is_not_reported_running(tmp_path, monkeypat
 
 def test_on_linux_the_service_commands_use_systemd(tmp_path, monkeypatch):
     monkeypatch.setattr(service, "_linux", lambda: True)
-    monkeypatch.setattr(service, "_orch_bin", lambda: Path(sys.executable))
+    monkeypatch.setattr(service, "_program_bin", lambda job: Path(sys.executable))
     monkeypatch.setattr(service, "_SERVICE_ENV_FILE", tmp_path / "absent.env")
     seen = {}
     monkeypatch.setattr(systemd, "install", lambda job, orch, env, cli: seen.update(env=env, cli=cli))

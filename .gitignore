@@ -70,3 +70,8 @@ benchmarks/results/*/_runs/
 *.sqlite
 *.sqlite3
 *_cache.json
+
+# Agent leftovers: opencode's local database and a stray file an agent wrote at
+# a placeholder path. Shared agent config in these dirs stays tracked.
+.opencode/*.db*
+/path/

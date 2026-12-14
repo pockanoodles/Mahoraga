@@ -189,6 +189,19 @@ def load_rows(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
+def foreign_model_error(rows: list[dict[str, Any]], artifact: str) -> str:
+    """Why an artifact's cloud lines aren't measurements of their arm: one
+    that another model answered. Lines with no `models` predate the field."""
+    from backend.orchestrator.agentbench.agents import foreign_models
+
+    for r in rows:
+        other = foreign_models(r.get("arm", ""), r.get("models"))
+        if other:
+            return (f"{artifact}: {r.get('repo')} {str(r.get('sha'))[:9]} on {r['arm']} was "
+                    f"answered by {', '.join(other)} (models seen: {', '.join(r['models'])})")
+    return ""
+
+
 def verify_claim(claim: dict[str, Any], root: Path) -> ClaimResult:
     result = ClaimResult(
         claim_id=claim.get("id", "(unnamed)"),
@@ -207,6 +220,9 @@ def verify_claim(claim: dict[str, Any], root: Path) -> ClaimResult:
         return result
 
     kind = claim.get("kind", "live_route")
+    if kind == "agentbench" and (why := foreign_model_error(rows, result.artifact)):
+        result.error = why
+        return result
     other = (claim.get("versus") or {}).get("artifact")
     theirs = None
     if other:
@@ -217,6 +233,9 @@ def verify_claim(claim: dict[str, Any], root: Path) -> ClaimResult:
             theirs = load_rows(root / other)
         except (OSError, json.JSONDecodeError) as exc:
             result.error = f"artifact unreadable: {other}: {exc}"
+            return result
+        if kind == "agentbench" and (why := foreign_model_error(theirs, other)):
+            result.error = why
             return result
     try:
         if kind == "live_route":

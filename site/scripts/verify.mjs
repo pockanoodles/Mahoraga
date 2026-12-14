@@ -30,12 +30,13 @@ const LOCALES = [
     unaffiliated: "Mahoraga is not affiliated with Anthropic, OpenAI, Alibaba, IBM or Ollama.",
     stay: "Stay",
     open: "Not yet decided",
-    answer: "Local hasn't caught up on any coding work measured so far.",
+    // The answer carries the claims' numbers, so it is matched by its shape.
+    answer: /^On a 16 GB laptop, local solves \d+% of real coding tasks\. Each one it takes off a cloud agent saves only \$\d+\.\d+, so it needs \d+% to pay for itself\.$/,
     mapRows: 4,
     h1: {
-      research: "Where has local AI caught up with the cloud?",
+      research: "What does it cost to keep coding AI on your own machines?",
       engine: "One pipeline, from a repository's history to a row of the map.",
-      install: "Run it on your own repository.",
+      install: "Early access: run it on your own repository.",
       privacy: "Privacy",
     },
   },
@@ -47,12 +48,12 @@ const LOCALES = [
     unaffiliated: "Mahoraga は Anthropic、OpenAI、Alibaba、IBM、Ollama のいずれとも提携していません。",
     stay: "継続",
     open: "未確定",
-    answer: "これまで測ったコーディングの仕事では、まだどこでも追いついていません。",
+    answer: /^16 GB のノートでは、ローカルが解ける実際のコーディングの仕事は \d+% です。クラウドのエージェントから 1 件引き取っても節約は \$\d+\.\d+ だけなので、元を取るには \d+% が必要です。$/,
     mapRows: 4,
     h1: {
-      research: "ローカルの AI は、どこでクラウドに追いついたのか。",
+      research: "コーディングの AI を自分のマシンに置いたままにすると、いくらかかるのか。",
       engine: "リポジトリの履歴から表の 1 行まで、ひとつのパイプラインで。",
-      install: "あなたのリポジトリで動かす。",
+      install: "先行公開：あなたのリポジトリで動かす。",
       privacy: "プライバシーポリシー",
     },
   },
@@ -114,7 +115,7 @@ async function shared(page, loc, name, tag) {
 async function research(page, loc, vp, tag) {
   // The question is the h1, in its own panel, and the dated answer follows it.
   check((await page.locator(".hero__question h1").count()) === 1, `${tag}: the question is the h1, in its own panel`);
-  check((await page.textContent(".hero__answer .hero__statement"))?.trim() === loc.answer, `${tag}: the answer follows the question`);
+  check(loc.answer.test((await page.textContent(".hero__answer .hero__statement"))?.trim() ?? ""), `${tag}: the answer follows the question`);
   // The map: one row per kind of work, each with a work label and four cells.
   const mapRows = await page.locator("#map .map__table tbody tr").count();
   check(mapRows === loc.mapRows, `${tag}: the map has ${loc.mapRows} rows (${mapRows})`);
@@ -200,24 +201,14 @@ async function research(page, loc, vp, tag) {
   check(dates.every((d, i) => i === 0 || d <= dates[i - 1]), `${tag}: the log runs newest first`);
   check(entries.every((e) => e.sources.length > 0 && e.sources.every((h) => h.startsWith(REPO))), `${tag}: every entry links its sources in the repository`);
   check((await page.locator('#log a[href="/mahoraga/log.xml"]').count()) === 1, `${tag}: the log links its feed`);
-  if (vp.width > 900) {
-    const updated = await page.getAttribute(".lnav__meta", "datetime");
-    check(updated === dates[0], `${tag}: the bar's update date is the newest entry's (${updated})`);
-  }
+  const updated = await page.getAttribute(".side__updated time", "datetime");
+  check(updated === dates[0], `${tag}: the panel's update date is the newest entry's (${updated})`);
 
   // Footnote markers point at notes that exist.
   const refs = await page.locator(".fnref").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
   const missing = [];
   for (const r of refs) if (!(await page.locator(r).count())) missing.push(r);
   check(refs.length > 0 && missing.length === 0, `${tag}: every footnote marker has its note`);
-
-  // The bar is clear over the hero and frosts once the page is under it.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(300);
-  check((await page.getAttribute(".lnav", "data-clear")) !== null, `${tag}: the bar is clear over the hero`);
-  await page.evaluate(() => window.scrollTo(0, document.querySelector("[data-hero]").getBoundingClientRect().bottom + window.scrollY));
-  await page.waitForTimeout(300);
-  check((await page.getAttribute(".lnav", "data-clear")) === null, `${tag}: the bar frosts past the hero`);
   return entries.length;
 }
 
@@ -293,8 +284,6 @@ for (const loc of LOCALES) {
       page.on("pageerror", (e) => errors.push(String(e)));
       const res = await page.goto(BASE + pathOf(loc, name), { waitUntil: "networkidle" });
       check(res?.status() === 200, `${tag}: page answers 200`);
-      // A page without the hero opens under a bar that is already frosted.
-      if (name !== "research") check((await page.getAttribute(".lnav", "data-clear")) === null, `${tag}: the bar starts frosted`);
       await shared(page, loc, name, tag);
       if (name === "research") logCount = await research(page, loc, vp, tag);
       if (name === "engine") await engine(page, loc, tag);

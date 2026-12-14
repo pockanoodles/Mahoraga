@@ -28,23 +28,24 @@ const question = pick(/<h1[^>]*>([\s\S]*?)<\/h1>/, "h1 (the question)");
 const eyebrow = pick(/<p class="hero__eyebrow">([\s\S]*?)<\/p>/, "hero eyebrow");
 const answer = pick(/<p class="hero__statement">([\s\S]*?)<\/p>/, "hero answer");
 const chart = pick(/(<figure class="standing"[\s\S]*?<\/figure>)/, "hero chart");
-const mark = readFileSync(join(site, "public", "brand", "mark-dark.svg"), "utf8");
+const mark = readFileSync(join(site, "public", "brand", "mark-light.svg"), "utf8");
 
 const card = `<!doctype html>
-<html lang="en" data-theme="dark" class="${htmlClass}">
+<html lang="en" data-theme="light" class="${htmlClass}">
 <head>
 <meta charset="utf-8">
 ${sheets.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 <style>
-  body { width: ${W}px; height: ${H}px; overflow: hidden; }
+  body { width: ${W}px; height: ${H}px; overflow: hidden; background: var(--mh-bg); }
   .card { position: relative; isolation: isolate; display: grid; grid-template-columns: 31rem minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr); column-gap: 56px; width: ${W}px; height: ${H}px; padding: 52px 64px 60px; }
+    grid-template-rows: auto minmax(0, 1fr); column-gap: 56px; width: ${W}px; height: ${H}px; padding: 52px 64px 60px;
+    border-top: 8px solid var(--mh-accent); }
   .card__brand { display: flex; align-items: center; gap: 10px; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
   .card__brand svg { width: 34px; height: 34px; }
   .card__url { justify-self: end; align-self: center; font-size: 19px; color: var(--mh-muted); }
   .card__text { grid-row: 2; align-self: end; }
   .card__ask { margin-bottom: 30px; font-size: 23px; font-weight: 500; line-height: 1.3; color: var(--mh-muted); text-wrap: balance; }
-  .card__text .hero__statement { font-size: 50px; }
+  .card__text .hero__statement { font-size: 34px; font-weight: 500; line-height: 1.2; letter-spacing: -0.015em; }
   .card__chart { grid-row: 2; align-self: center; }
   .card__chart .standing { --label: 8.5rem; --value: 4.25rem; --gap: 14px; --row: 18px; }
   .card__chart .standing__label { font-size: 13px; }
@@ -55,7 +56,6 @@ ${sheets.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 </head>
 <body>
 <div class="card">
-  <div class="hero__stage" aria-hidden="true"></div>
   <p class="card__brand">${mark}<span>Mahoraga</span></p>
   <p class="card__url">kaitosoeno.com/mahoraga</p>
   <div class="card__text">

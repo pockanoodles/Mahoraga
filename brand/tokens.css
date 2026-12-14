@@ -3,14 +3,10 @@
  * landing page (kaitosoeno.com/mahoraga, which copies this file with
  * scripts/sync-mahoraga.mjs). Change a value here, then rebuild both.
  *
- * Colour was derived, not picked (ui-master decision protocol §1):
- *   accent  sampled from the amber-on-black of the terminal look Kaito recorded as
- *           Mahoraga's palette, pulled toward terracotta so it reads as "local,
- *           on your machine" against the cool neutrals of everything else.
- *           Chroma held at 0.15 so it reads as ink, not neon.
- *   neutrals one lightness sequence with a trace of the accent's hue (chroma
- *           ≤0.008), so greys sit with the amber instead of fighting it.
- * Every text pair below clears 4.5:1 (checked with scratch/oklch.py, numbers in
+ * Colour (2026-12-13) follows a brokerage client portal, the screen founders and
+ * investors already read money on: white surfaces, cool greys, one blue for what
+ * you can act on, and red and green only for a figure's direction against its
+ * line. Every text pair below clears 4.5:1 on --mh-bg and --mh-surface (numbers in
  * BRAND.md).
  *
  * Spacing is ui-master Design 03 ("Studio"): one ladder, outer gaps at least 3×
@@ -20,78 +16,92 @@
 :root {
   color-scheme: light;
 
-  /* Neutrals, light: L 0.99 / 0.97 / 1.0 / 0.915 / 0.85 / 0.555 / 0.44 / 0.19 */
-  --mh-bg: #fcfcfa;
-  --mh-stage: #fcfcfa;
-  --mh-surface: #f6f5f3;
+  /* Neutrals, light: white with cool greys. */
+  --mh-bg: #ffffff;
+  --mh-stage: #ffffff;
+  --mh-surface: #f5f6f8;
   --mh-raised: #ffffff;
-  --mh-line: #e4e3e0;
-  --mh-line-strong: #cfcdca;
-  --mh-faint: #76726e;
-  --mh-muted: #55524e;
-  --mh-ink: #161311;
+  --mh-line: #e2e4e8;
+  --mh-line-strong: #c8ccd2;
+  --mh-faint: #6b717a; /* 4.9:1 */
+  --mh-muted: #59606a; /* 6.4:1 */
+  --mh-ink: #1d2025; /* 16.3:1 */
 
-  /* The accent means "local": the share of work your machine can take, the
-     verdict word, and focus. Nothing else. */
-  --mh-accent: #bf5504; /* oklch(0.575 0.155 48) */
-  --mh-accent-text: #ae4800; /* small text on light: 5.6:1 */
-  --mh-accent-wash: rgb(191 85 4 / 0.1);
-  --mh-accent-band: rgb(191 85 4 / 0.22);
+  /* The accent is what you can act on: links, buttons, the selected tab, focus,
+     and the measured share of work local can take. */
+  --mh-accent: #1f62d6; /* 5.6:1, and white on it 5.6:1 */
+  --mh-accent-strong: #1853bb; /* hover and pressed */
+  --mh-accent-text: #1762cf;
+  --mh-accent-wash: rgb(31 98 214 / 0.08);
+  --mh-accent-band: rgb(31 98 214 / 0.18);
   --mh-on-accent: #ffffff;
 
-  /* Errors only (engine unreachable, a request failed). Never decoration. */
-  --mh-danger: #c9302d;
+  /* A figure's direction against its line (below break-even, a cloud lead):
+     never decoration. Danger is errors only. */
+  --mh-up: #117a36;
+  --mh-down: #d42f37;
+  --mh-danger: #d42f37;
 
-  --mh-hover: rgb(22 19 17 / 0.05);
-  --mh-selected: rgb(22 19 17 / 0.07);
-  --mh-frost: rgb(252 252 250 / 0.78);
+  /* Tags, chart tracks and the question's chip. */
+  --mh-fill: #eef0f3;
+  --mh-hover: rgb(29 32 37 / 0.04);
+  --mh-selected: rgb(29 32 37 / 0.07);
+  --mh-frost: #ffffff;
 }
 
-/* Dark: L 0 / 0.145 / 0.185 / 0.225 / 0.27 / 0.35 / 0.63 / 0.76 / 0.965 */
+/* Dark: the same cool greys, inverted. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --mh-bg: #0b0a09;
-    --mh-stage: #000000;
-    --mh-surface: #141211;
-    --mh-raised: #1d1b19;
-    --mh-line: #282624;
-    --mh-line-strong: #3d3a37;
-    --mh-faint: #8c8884;
-    --mh-muted: #b4b0ac;
-    --mh-ink: #f5f3f0;
-    --mh-accent: #f79643; /* oklch(0.76 0.15 58) */
-    --mh-accent-text: #f79643;
-    --mh-accent-wash: rgb(247 150 67 / 0.12);
-    --mh-accent-band: rgb(247 150 67 / 0.26);
-    --mh-on-accent: #1a0d02;
+    --mh-bg: #0e1013;
+    --mh-stage: #08090b;
+    --mh-surface: #15181c;
+    --mh-raised: #1c2025;
+    --mh-line: #2a2e34;
+    --mh-line-strong: #3d424a;
+    --mh-faint: #8b919a;
+    --mh-muted: #b3b8bf;
+    --mh-ink: #f2f4f7;
+    --mh-accent: #5b9cff;
+    --mh-accent-strong: #7fb2ff;
+    --mh-accent-text: #6ea8ff;
+    --mh-accent-wash: rgb(91 156 255 / 0.12);
+    --mh-accent-band: rgb(91 156 255 / 0.26);
+    --mh-on-accent: #04122b;
+    --mh-up: #3fbf6a;
+    --mh-down: #f2716a;
     --mh-danger: #f2716a;
-    --mh-hover: rgb(245 243 240 / 0.06);
-    --mh-selected: rgb(245 243 240 / 0.09);
-    --mh-frost: rgb(0 0 0 / 0.72);
+    --mh-fill: #23272d;
+    --mh-hover: rgb(242 244 247 / 0.06);
+    --mh-selected: rgb(242 244 247 / 0.09);
+    --mh-frost: rgb(8 9 11 / 0.72);
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --mh-bg: #0b0a09;
-  --mh-stage: #000000;
-  --mh-surface: #141211;
-  --mh-raised: #1d1b19;
-  --mh-line: #282624;
-  --mh-line-strong: #3d3a37;
-  --mh-faint: #8c8884;
-  --mh-muted: #b4b0ac;
-  --mh-ink: #f5f3f0;
-  --mh-accent: #f79643;
-  --mh-accent-text: #f79643;
-  --mh-accent-wash: rgb(247 150 67 / 0.12);
-  --mh-accent-band: rgb(247 150 67 / 0.26);
-  --mh-on-accent: #1a0d02;
+  --mh-bg: #0e1013;
+  --mh-stage: #08090b;
+  --mh-surface: #15181c;
+  --mh-raised: #1c2025;
+  --mh-line: #2a2e34;
+  --mh-line-strong: #3d424a;
+  --mh-faint: #8b919a;
+  --mh-muted: #b3b8bf;
+  --mh-ink: #f2f4f7;
+  --mh-accent: #5b9cff;
+  --mh-accent-strong: #7fb2ff;
+  --mh-accent-text: #6ea8ff;
+  --mh-accent-wash: rgb(91 156 255 / 0.12);
+  --mh-accent-band: rgb(91 156 255 / 0.26);
+  --mh-on-accent: #04122b;
+  --mh-up: #3fbf6a;
+  --mh-down: #f2716a;
   --mh-danger: #f2716a;
-  --mh-hover: rgb(245 243 240 / 0.06);
-  --mh-selected: rgb(245 243 240 / 0.09);
-  --mh-frost: rgb(0 0 0 / 0.72);
+  --mh-fill: #23272d;
+  --mh-hover: rgb(242 244 247 / 0.06);
+  --mh-selected: rgb(242 244 247 / 0.09);
+  --mh-frost: rgb(8 9 11 / 0.72);
 }
 
 :root {
@@ -127,16 +137,16 @@
   --mh-measure-page: 72rem;
   --mh-measure-narrow: 28rem;
 
-  /* Shape: pills for controls, soft rectangles for panels, nothing nested. */
-  --mh-radius-pill: 9999px;
-  --mh-radius-panel: 18px;
-  --mh-radius-control: 10px;
-  --mh-radius-small: 6px;
+  /* Shape: square-cut cards and buttons, pills only for chips. */
+  --mh-radius-pill: 999px;
+  --mh-radius-panel: 3px;
+  --mh-radius-control: 3px;
+  --mh-radius-small: 3px;
   /* Concentric corners: a shape inside another's corner keeps that corner's
      centre, so its radius is the outer radius less the gap between them, and
      never less than this floor. */
-  --mh-radius-floor: 4px;
-  --mh-control: 48px;
+  --mh-radius-floor: 2px;
+  --mh-control: 40px;
   --mh-control-compact: 32px;
 
   /* Motion. One curve for everything that arrives. */

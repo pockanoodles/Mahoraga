@@ -6,7 +6,7 @@
 // share of them, and a run still filling in, when there is one, comes last.
 import type { Dict, Locale } from "@/content/copy";
 import { STANDING, entryById, type StandingRow } from "@/content/log";
-import { claim, num, pct } from "@/lib/data";
+import { claim, num, pct, points } from "@/lib/data";
 
 // The day a run began, from its log entry: "October 28", or 「10 月 28 日」 with
 // the spaces the Japanese copy puts around numbers.
@@ -61,6 +61,7 @@ export function Standing({ t, locale, refs }: { t: Dict["standing"]; locale: Loc
               <p className="standing__value" aria-hidden>
                 <span className="standing__pct">{pct(r.rate)}</span>
                 <span className="standing__count">{t.count(r.k, r.n)}</span>
+                <span className={points(be - r.rate) > 0 ? "standing__delta" : "standing__delta is-up"}>{t.delta(points(be - r.rate))}</span>
               </p>
             </li>
           ))}

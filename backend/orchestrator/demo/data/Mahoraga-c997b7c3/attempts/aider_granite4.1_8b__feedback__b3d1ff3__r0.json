@@ -30,5 +30,6 @@
  "cost_usd": null,
  "limited_until": null,
  "limit_window": "",
+ "models": null,
  "grading": ""
 }

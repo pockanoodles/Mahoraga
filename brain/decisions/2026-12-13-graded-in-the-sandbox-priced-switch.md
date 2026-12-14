@@ -91,9 +91,9 @@ sandbox applies, where only the allowlist and the fresh HOME hold.
   anything new runs on it.
 - A test that kept state in HOME across runs no longer can. The harness's own flaky-test
   fixture counted its runs there and now counts in the clone.
-- `PROTOCOL.md`'s table of pending guards loses two rows: grading outside the sandbox, and
-  clones reused across attempts and arms (each attempt now starts from a clean `.git`, then
-  `git reset --hard` and `git clean -fdx`).
+- In `PROTOCOL.md`'s table, grading in a sandbox is built, and a fresh copy per attempt is
+  partly built: each attempt now starts from a clean `.git`, then `git reset --hard` and
+  `git clean -fdx`, but the clone is still reused and aider's and opencode's homes persist.
 
 Tests: `test_graded_code_sees_none_of_the_harness_environment`,
 `test_each_graded_run_gets_a_fresh_home`, `test_graded_code_has_no_network_and_cant_read_hidden_paths`,

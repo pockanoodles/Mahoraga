@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Nothing here · Mahoraga" };
 // <html> because the two languages are separate root layouts.
 export default function NotFound() {
   return (
-    <html lang="en" data-theme="dark" className={`${sans.variable} ${mono.variable}`}>
+    <html lang="en" data-theme="light" className={`${sans.variable} ${mono.variable}`}>
       <body>
         <main className="lost">
           <Mark size={44} />

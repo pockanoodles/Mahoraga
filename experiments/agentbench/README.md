@@ -39,5 +39,13 @@ before that count was kept. Its model digest (`6488c96fa5fa`) differs from the
 Studio's (`6bac66862d57`) because each is the digest of a machine's own Ollama
 manifest. Both manifests point at the same model file, sha256 `dec52a44…`.
 
-Degraded attempts (a throttled machine, a crashed agent) didn't measure the
-agent and are not in these files, as they are in no published count.
+A Claude Code line also carries `models`, every model id that answered the attempt, read
+from the CLI's own events (each reply's `model` and the result's `modelUsage`). `orch bench
+verify` fails a claim whose cloud lines name any model besides the arm's, since such an
+attempt measured another model. The two OptiPlex files gained the field on 2026-12-05, read
+from the 141 attempts' transcripts on the OptiPlex: each was answered by its arm's model
+alone. Lines from agents that don't say (aider, opencode) have no field.
+
+Degraded attempts (a throttled machine, a crashed agent, a cloud attempt another model
+answered) didn't measure the agent and are not in these files, as they are in no published
+count.

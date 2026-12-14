@@ -7,14 +7,23 @@
 
 <h1 align="center">Mahoraga</h1>
 
+<h3 align="center">What does keeping coding AI on your own machines cost?</h3>
+
 <p align="center">
-Mahoraga is a long-term study of where local AI has caught up with cloud AI. It takes real
-commits from real repositories, has a model running on hardware people own attempt each one,
-and grades every attempt with that repository's own tests. The cloud runs the same tasks, and
-every result carries its date, because the line is expected to move. So far local hasn't
-caught up on any coding work measured, since on the same 47 tasks a 16 GB laptop solved 17
-and Claude Code solved all 47, on Opus 5.5 and on Haiku 5.5 at about a cent a task. With
-Claude Code driving the local model as well, local solved 34.
+As of November 2026, a lot: on the same 47 real commits, a 16 GB laptop solved 17 and Claude
+Code solved all 47, at about a cent a task on Haiku 5.5.
+</p>
+
+<p align="center">
+Mahoraga is a dated map of where local AI has caught up with cloud AI. Each attempt is graded
+by the repository's own tests, and every result carries its date, because the line is
+expected to move.
+</p>
+
+<p align="center">
+Look at a recorded run first, on your own machine and with nothing sent to the cloud:<br>
+<code>pipx install mahoraga-audit &amp;&amp; mahoraga demo</code><br>
+It opens a local web app on 18 real commits attempted by two local models.
 </p>
 
 <p align="center">

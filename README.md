@@ -23,7 +23,7 @@ expected to move.
 <p align="center">
 Look at a recorded run first, on your own machine and with nothing sent to the cloud:<br>
 <code>pipx install mahoraga-audit &amp;&amp; mahoraga demo</code><br>
-It opens a local web app on 18 real commits attempted by two local models.
+It prints the report of 18 real commits attempted by two local models.
 </p>
 
 <p align="center">

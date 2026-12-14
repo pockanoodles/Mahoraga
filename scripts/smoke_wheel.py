@@ -5,7 +5,7 @@ version be uploaded twice, so a wheel that fails here must not ship. It checks
 what a user gets from `pip install`: the one command runs and reports its
 version, the bundled data is inside the package, `mahoraga bench verify`
 recomputes every claim in this checkout's `experiments/claims.json`, and the
-packaged demo bench reports through `mahoraga audit report`.
+packaged demo bench reports through `mahoraga demo` and `mahoraga audit report`.
 
     python scripts/smoke_wheel.py dist/mahoraga_audit-2.1.0-py3-none-any.whl
 
@@ -117,6 +117,10 @@ def main() -> int:
         report.check("`mahoraga bench verify` passes on every claim", out.returncode == 0, last[:90])
 
         print("Reporting the demo bench", flush=True)
+        out = run("mahoraga", "demo")
+        report.check("`mahoraga demo` prints the packaged bench's report",
+                     out.returncode == 0 and "18 real commits" in out.stdout and "5/18" in out.stdout,
+                     (out.stderr or out.stdout).strip()[-120:] if out.returncode else "")
         demo_root = tmp_path / "demo"
         out = run("python", "-c", INSTALL_DEMO, str(demo_root))
         report.check("the demo bench installs", out.returncode == 0, out.stderr.strip()[-120:])

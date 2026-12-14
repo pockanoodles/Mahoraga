@@ -1,10 +1,10 @@
 """The demo bench: a recorded run to look at before you have one of your own.
 
-`mahoraga demo` serves the agent-edit probe (experiments/agent_edit: 18 real
-Mahoraga commits, two local models driven by aider, with and without test
-feedback), converted by scripts/build_demo_data.py into the same on-disk bench
-the engine writes for a real repo. Every report, endpoint and verdict runs on
-it through the code a real bench uses; nothing is mocked.
+`mahoraga demo` prints the report of the agent-edit probe (experiments/agent_edit:
+18 real Mahoraga commits, two local models driven by aider, with and without
+test feedback), converted by scripts/build_demo_data.py into the same on-disk
+bench the engine writes for a real repo. The report runs on it through the code
+a real bench uses, read in place from the package; nothing is mocked.
 
 The probe predates run manifests, so the demo has none, and the engine says so
 wherever it names hardware ("unrecorded machine"). `demo.json` beside the bench
@@ -20,7 +20,6 @@ from mahoraga.agentbench.bank import Bench
 
 DATA_DIR = Path(__file__).with_name("data")
 META = "demo.json"
-HOME_MARK = ".mahoraga-demo-home"
 
 # A bench directory is named <repo>-<hash of the repo's path>. The probe's
 # checkout is not on anyone else's machine, so the packaged bench takes its
@@ -59,18 +58,3 @@ def install(dest: Path) -> Path:
     shutil.copytree(DATA_DIR, dest)
     return dest
 
-
-def scratch_home(dest: Path) -> Path:
-    """An empty home directory for the demo server, replacing the last one.
-
-    Only a directory this function made (it carries HOME_MARK) is ever removed,
-    so pointing it at something else fails instead of deleting it.
-    """
-    dest = Path(dest)
-    if dest.exists():
-        if any(dest.iterdir()) and not (dest / HOME_MARK).exists():
-            raise FileExistsError(f"{dest} exists and is not a Mahoraga demo home; move it aside")
-        shutil.rmtree(dest)
-    dest.mkdir(parents=True)
-    (dest / HOME_MARK).write_text("Scratch home for `mahoraga demo`. Safe to delete.\n")
-    return dest

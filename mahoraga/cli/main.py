@@ -20,6 +20,23 @@ def version() -> None:
     typer.echo(package_version())
 
 
+@app.command("demo")
+def demo() -> None:
+    """Print the report of a recorded run: 18 real commits, two local models."""
+    from mahoraga import demo as demo_bench
+    from mahoraga.agentbench import manifest
+    from mahoraga.agentbench.runner import load_attempts, load_degraded
+    from mahoraga.agentbench.report import render
+
+    info = demo_bench.meta()
+    bench = demo_bench.open_bench()
+    typer.echo(f"Demo bench: {info['source']}, {info['dates']}, {info['machine']}.")
+    typer.echo(info["note"] + "\n")
+    typer.echo(render(bench.load_tasks(), load_attempts(bench), load_degraded(bench),
+                      manifest.load_all(bench)))
+    typer.echo("\nTo measure your own repo: mahoraga audit --help")
+
+
 app.add_typer(agentbench_app, name="audit",
               help="Measure local agents on your own repo: mine tasks, run, grade, and get a verdict.")
 app.add_typer(agentbench_app, name="agentbench",

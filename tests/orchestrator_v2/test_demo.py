@@ -5,7 +5,7 @@ converted bench gives the probe README's results table exactly. The rest pin
 that the conversion invents nothing (no manifest, no machine data), that the
 packaged files are what the build script makes, and that installing a copy
 never replaces a directory that is not a demo. `mahoraga demo` itself is in
-test_demo_command.py.
+test_cli_names.py.
 """
 from __future__ import annotations
 

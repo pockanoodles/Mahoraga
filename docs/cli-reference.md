@@ -17,6 +17,7 @@ router and app, with their `orch` command, live in
 ```text
 mahoraga
 ├── version
+├── demo                 (prints a recorded run's report: 18 commits, two local models)
 ├── verify
 ├── bench
 │   └── verify

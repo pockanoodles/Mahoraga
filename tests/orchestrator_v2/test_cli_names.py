@@ -32,7 +32,7 @@ def test_the_cli_says_what_the_product_is_for():
     assert out.exit_code == 0
     assert "Is local coding AI worth it for your code? Measure it on your own commits." in _text(out.output)
     commands = typer.main.get_command(app).commands
-    for name in ("version", "audit", "agentbench", "bench", "verify"):
+    for name in ("version", "demo", "audit", "agentbench", "bench", "verify"):
         assert name in commands
     assert "serve" not in commands  # the server is the router's
 
@@ -88,3 +88,16 @@ def test_the_version_is_the_one_the_package_declares():
 def test_the_one_console_script_starts_the_study():
     scripts = tomllib.loads(PYPROJECT.read_text())["project"]["scripts"]
     assert scripts == {"mahoraga": "mahoraga.cli.main:main"}  # `orch` is the router's
+
+
+def test_the_demo_prints_the_packaged_benchs_report(tmp_path, monkeypatch):
+    """It reads the bench inside the package and writes nothing, so it runs
+    with an empty home and no bench root of the user's."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("MAHORAGA_HOME", str(tmp_path / "state"))
+    monkeypatch.delenv("MAHORAGA_AGENTBENCH_ROOT", raising=False)
+    out = _run("demo")
+    assert out.exit_code == 0, out.output
+    assert "recorded run of 18 real commits" in out.output
+    assert "aider:qwen3.5:latest" in out.output and "5/18" in out.output
+    assert list(tmp_path.iterdir()) == []

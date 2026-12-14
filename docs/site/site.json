@@ -1026,6 +1026,10 @@
         "call": {
           "value": "stay"
         },
+        "cloud_usd_per_solved": {
+          "decimals": 2,
+          "value": 0.21
+        },
         "cloud_usd_per_task": {
           "decimals": 2,
           "value": 0.21
@@ -1052,6 +1056,10 @@
         "gap_lo": {
           "decimals": 2,
           "value": 0.5
+        },
+        "local_usd_per_solved": {
+          "decimals": 2,
+          "value": 4.43
         },
         "margin": {
           "decimals": 2,
@@ -1088,6 +1096,26 @@
         "pairs": {
           "decimals": 0,
           "value": 47
+        },
+        "privacy_usd": {
+          "decimals": 2,
+          "value": 4.22
+        },
+        "privacy_usd_rate_hi": {
+          "decimals": 2,
+          "value": 7.75
+        },
+        "privacy_usd_rate_lo": {
+          "decimals": 2,
+          "value": 2.26
+        },
+        "privacy_usd_triage_hi": {
+          "decimals": 2,
+          "value": 14.51
+        },
+        "privacy_usd_triage_lo": {
+          "decimals": 2,
+          "value": 1.28
         },
         "standing": {
           "value": "behind"
@@ -1237,6 +1265,10 @@
         "call": {
           "value": "stay"
         },
+        "cloud_usd_per_solved": {
+          "decimals": 2,
+          "value": 0.07
+        },
         "cloud_usd_per_task": {
           "decimals": 2,
           "value": 0.07
@@ -1259,6 +1291,10 @@
         "gap_lo": {
           "decimals": 2,
           "value": 0.38
+        },
+        "local_usd_per_solved": {
+          "decimals": 2,
+          "value": 4.43
         },
         "margin": {
           "decimals": 2,
@@ -1296,6 +1332,26 @@
           "decimals": 0,
           "value": 47
         },
+        "privacy_usd": {
+          "decimals": 2,
+          "value": 4.35
+        },
+        "privacy_usd_rate_hi": {
+          "decimals": 2,
+          "value": 7.88
+        },
+        "privacy_usd_rate_lo": {
+          "decimals": 2,
+          "value": 2.39
+        },
+        "privacy_usd_triage_hi": {
+          "decimals": 2,
+          "value": 14.65
+        },
+        "privacy_usd_triage_lo": {
+          "decimals": 2,
+          "value": 1.41
+        },
         "standing": {
           "value": "behind"
         },
@@ -1321,6 +1377,10 @@
         "call": {
           "value": "stay"
         },
+        "cloud_usd_per_solved": {
+          "decimals": 2,
+          "value": 0.01
+        },
         "cloud_usd_per_task": {
           "decimals": 3,
           "value": 0.01
@@ -1343,6 +1403,10 @@
         "gap_lo": {
           "decimals": 2,
           "value": 0.5
+        },
+        "local_usd_per_solved": {
+          "decimals": 2,
+          "value": 4.43
         },
         "margin": {
           "decimals": 2,
@@ -1379,6 +1443,26 @@
         "pairs": {
           "decimals": 0,
           "value": 47
+        },
+        "privacy_usd": {
+          "decimals": 2,
+          "value": 4.42
+        },
+        "privacy_usd_rate_hi": {
+          "decimals": 2,
+          "value": 7.94
+        },
+        "privacy_usd_rate_lo": {
+          "decimals": 2,
+          "value": 2.46
+        },
+        "privacy_usd_triage_hi": {
+          "decimals": 2,
+          "value": 14.71
+        },
+        "privacy_usd_triage_lo": {
+          "decimals": 2,
+          "value": 1.48
         },
         "standing": {
           "value": "behind"
@@ -3731,7 +3815,7 @@
     ]
   },
   "source": {
-    "commit": "8c130c0",
+    "commit": "6bc62d5",
     "repo": "pockanoodles/Mahoraga",
     "version": "2.1.0"
   },
@@ -5927,6 +6011,49 @@
       },
       "tier": "test-verified",
       "timed_out": 2
+    },
+    "privacy": {
+      "cheapest": "claude:claude-haiku-5-5",
+      "claim": "report_2026_11_laptop_vs_haiku55",
+      "tiers": {
+        "claude:claude-haiku-5-5": {
+          "claim": "report_2026_11_laptop_vs_haiku55",
+          "cloud_usd_per_solved": 0.009929436170212767,
+          "local_usd_per_solved": 4.427334607843137,
+          "privacy_usd": 4.417405171672924,
+          "privacy_usd_rate_hi": 7.944920687825663,
+          "privacy_usd_rate_lo": 2.4552467762853705,
+          "privacy_usd_triage_hi": 14.711522818731748,
+          "privacy_usd_triage_lo": 1.4762287010846895
+        },
+        "claude:claude-opus-5-5": {
+          "claim": "report_2026_11_laptop_vs_cloud",
+          "cloud_usd_per_solved": 0.20838608085106386,
+          "local_usd_per_solved": 4.427334607843137,
+          "privacy_usd": 4.218948526992073,
+          "privacy_usd_rate_hi": 7.746464043144812,
+          "privacy_usd_rate_lo": 2.2567901316045194,
+          "privacy_usd_triage_hi": 14.513066174050897,
+          "privacy_usd_triage_lo": 1.2777720564038384
+        },
+        "claude:claude-sonnet-5-5": {
+          "claim": "report_2026_11_laptop_vs_sonnet55",
+          "cloud_usd_per_solved": 0.07252541627906978,
+          "local_usd_per_solved": 4.427334607843137,
+          "privacy_usd": 4.354809191564067,
+          "privacy_usd_rate_hi": 7.882324707716806,
+          "privacy_usd_rate_lo": 2.3926507961765138,
+          "privacy_usd_triage_hi": 14.64892683862289,
+          "privacy_usd_triage_lo": 1.4136327209758324
+        }
+      },
+      "triage_minutes": [
+        1.0,
+        2.0,
+        3.0,
+        5.0,
+        10.0
+      ]
     },
     "select": {
       "arm": "aider:qwen3.5:latest@ctx=131072",

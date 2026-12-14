@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from backend.orchestrator.agentbench import manifest, ollama
-from backend.orchestrator.agentbench.export import machine_label
-from backend.orchestrator.audit import evidence
+from mahoraga.agentbench import manifest, ollama
+from mahoraga.agentbench.export import machine_label
+from mahoraga.audit import evidence
 
 BOX = {"model": "OptiPlex 7070", "memory_gb": 16}
 
@@ -47,7 +47,7 @@ def test_the_label_names_both_machines_of_a_split_run():
 
 
 def test_evidence_refuses_a_split_run_pooled_with_a_local_one(tmp_path):
-    from backend.orchestrator.agentbench.bank import Bench
+    from mahoraga.agentbench.bank import Bench
 
     bench = Bench(tmp_path / "repo", tmp_path / "root")
     here = {"ollama": "http://127.0.0.1:11434", "machine": None, "here": True}
@@ -61,7 +61,7 @@ def test_evidence_refuses_a_split_run_pooled_with_a_local_one(tmp_path):
 
 
 def test_a_receipt_tells_a_split_run_from_a_local_one():
-    from backend.orchestrator.agentbench.report import _setup
+    from mahoraga.agentbench.report import _setup
 
     base = {"models": {"ollama": "0.40.13", "digests": {"m": "sha256:aaaabbbbcccc1111"}},
             "machine": BOX, "harness": {"version": "2.1.0", "commit": "c1bf98130ab"}}

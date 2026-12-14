@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 import typer
 
-from backend.orchestrator.cli.commands import service, systemd
+from mahoraga.cli import service, systemd
 
 
 def _job(tmp_path: Path, **kw) -> service.Job:
@@ -23,7 +23,7 @@ def _job(tmp_path: Path, **kw) -> service.Job:
 
 def test_a_unit_is_named_for_its_label():
     assert systemd.unit_name("com.mahoraga.audit-worker") == "mahoraga-audit-worker.service"
-    assert systemd.unit_name(service.DAEMON.label) == "mahoraga-orch.service"
+    assert systemd.unit_name("com.mahoraga.orch") == "mahoraga-orch.service"  # the router's server
 
 
 def test_a_job_renders_as_a_user_unit(tmp_path):

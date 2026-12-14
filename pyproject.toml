@@ -26,7 +26,6 @@ keywords = [
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
-    "Framework :: FastAPI",
     "Intended Audience :: Developers",
     "Operating System :: MacOS",
     "Operating System :: POSIX :: Linux",
@@ -39,27 +38,11 @@ classifiers = [
 ]
 # Kept in step with requirements.txt (the test suite checks that they agree).
 dependencies = [
-    "fastapi>=0.115.5",
-    "uvicorn==0.44.0",
     "httpx==0.27.2",
-    "aiosqlite==0.20.0",
-    "anthropic>=0.40.0",
     "typer>=0.12",
-    "python-dotenv>=1.0.0",
-    "mcp==1.27.0",
-    "pyyaml>=6.0",
-    "psutil>=5.9",
-    "numpy>=1.26",
 ]
 
 [project.optional-dependencies]
-# The router's episodic memory (routing/episodic_memory.py). hnswlib ships no
-# wheels, so it is the one dependency that compiles C++. The audit never uses
-# it, and the router runs without it.
-router = ["hnswlib>=0.8.0"]
-# Embedding-based routing memory (requirements-semantic.txt). The embeddings are
-# searched in hnswlib's index, so the extra brings it too.
-semantic = ["sentence-transformers>=2.2.0", "hnswlib>=0.8.0"]
 # What CI installs on top of the runtime dependencies.
 dev = ["pytest==8.3.3", "pytest-asyncio==0.24.0"]
 
@@ -69,22 +52,17 @@ Source = "https://github.com/pockanoodles/Mahoraga"
 Issues = "https://github.com/pockanoodles/Mahoraga/issues"
 
 [project.scripts]
-mahoraga = "backend.orchestrator.cli.main:main"
-orch = "backend.orchestrator.cli.main:main"
+mahoraga = "mahoraga.cli.main:main"
 
 [tool.setuptools.dynamic]
-version = { attr = "backend.orchestrator.__version__.__version__" }
+version = { attr = "mahoraga.__version__.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["backend*"]
+include = ["mahoraga*"]
 exclude = ["*.tests", "*.tests.*"]
 
 [tool.setuptools.package-data]
-"backend.orchestrator.audit" = ["*.json"]
-# The built web app and the demo bench ship inside the package. The UI is
-# produced by scripts/build_ui.sh and is not committed.
-"backend.orchestrator.service" = ["ui/**/*"]
-"backend.orchestrator.demo" = ["data/**/*"]
-# The roster an install starts with (adapters/loader.py agents_yaml()).
-"backend.orchestrator.adapters" = ["default_agents.yaml"]
+"mahoraga.audit" = ["*.json"]
+# The demo bench ships inside the package.
+"mahoraga.demo" = ["data/**/*"]

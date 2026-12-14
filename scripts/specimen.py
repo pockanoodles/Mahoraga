@@ -29,9 +29,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # the checkout this script sits in, not an installed copy
 
-from backend.orchestrator.agentbench import manifest  # noqa: E402
-from backend.orchestrator.agentbench.bank import Bench  # noqa: E402
-from backend.orchestrator.agentbench.runner import attempt_patch, load_attempts  # noqa: E402
+from mahoraga.agentbench import manifest  # noqa: E402
+from mahoraga.agentbench.bank import Bench  # noqa: E402
+from mahoraga.agentbench.runner import attempt_patch, load_attempts  # noqa: E402
 
 OUT = ROOT / "experiments" / "agentbench" / "specimen-2026-10.json"
 

@@ -4,7 +4,7 @@
     python scripts/build_demo_data.py
 
 Reads experiments/agent_edit/ (tasks.jsonl, results/*.json, dropped.json and
-the README) and writes backend/orchestrator/demo/data/: the bench `mahoraga
+the README) and writes mahoraga/demo/data/: the bench `mahoraga
 demo` serves, in the layout agentbench writes for a real repo, plus demo.json.
 It writes through the engine's own classes (Task, SuiteConfig, Attempt), so the
 files are the ones the engine would have written, and it reads them back
@@ -33,9 +33,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # the checkout this script sits in, not an installed copy
 
-from backend.orchestrator import demo  # noqa: E402
-from backend.orchestrator.agentbench.bank import SuiteConfig, Task  # noqa: E402
-from backend.orchestrator.agentbench.runner import Attempt, _artifact, load_attempts  # noqa: E402
+from mahoraga import demo  # noqa: E402
+from mahoraga.agentbench.bank import SuiteConfig, Task  # noqa: E402
+from mahoraga.agentbench.runner import Attempt, _artifact, load_attempts  # noqa: E402
 
 PROBE = ROOT / "experiments" / "agent_edit"
 
@@ -44,11 +44,11 @@ PYTEST_ARGS = ["-m", "not slow"]
 
 NOTE = (
     "This is a recorded run of 18 real commits from Mahoraga's own history, so it shows "
-    "how the app reads a bench and says nothing about your code. Two local models "
+    "how Mahoraga reads a bench and says nothing about your code. Two local models "
     "attempted each commit through aider, once blind and once with test feedback. The "
     "probe ran before run manifests existed, which means no machine data was recorded "
     "per attempt, and the machine named above is the description in the probe's own "
-    "README. Every number in the app comes from these attempts through the same code "
+    "README. Every number in the report comes from these attempts through the same code "
     "that reads a bench of your own."
 )
 

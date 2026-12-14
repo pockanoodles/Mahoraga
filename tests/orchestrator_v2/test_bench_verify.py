@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from backend.orchestrator.routing.benchmark.verify import (
+from mahoraga.verify import (
     DEFAULT_CLAIMS,
     PROJECT_ROOT,
     _round_half_up,

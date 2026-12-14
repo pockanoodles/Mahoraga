@@ -1,42 +1,29 @@
 # Mahoraga — CLAUDE.md
 
 ## Project
-A dated map of where local AI has caught up with cloud AI (direction 2026-11-08, ADR `brain/decisions/2026-11-08-the-map.md`, refining `2026-10-29-long-term-study.md`). A row is one kind of work with local and cloud (every Claude tier) on the same tasks, and local has caught up with a tier when the cloud's lead on those tasks stays under a fixed 10-point margin across its 95% interval (ADR `2026-11-08-caught-up-by-capability.md`; the break-even line is the price column, not the test). Since 2026-12-05 a row is one kind of work on one machine class (16, 32, 64 GB), local is one configuration nominated and frozen before the tasks it is judged on, and every rule lives in `PROTOCOL.md`, versioned: a rule changes only through a new ADR and a new version (ADR `2026-12-05-machine-class-protocol.md`). Coding comes first because commits grade themselves with their tests. The README is the study; the app, HTTP API, MCP server and router are documented apart in `docs/app.md`, and routing stays the last stage, built only once a row has crossed. The stay / split / switch verdict is the reader's tool for placing their own repo on the map. Pooled results across users wait for the conditions in the 10-29 ADR. FastAPI backend, Python 3.12, React and Vite app in `frontend/`. GitHub: pockanoodles/Mahoraga
+A dated map of where local AI has caught up with cloud AI (direction 2026-11-08, ADR `brain/decisions/2026-11-08-the-map.md`, refining `2026-10-29-long-term-study.md`). A row is one kind of work with local and cloud (every Claude tier) on the same tasks, and local has caught up with a tier when the cloud's lead on those tasks stays under a fixed 10-point margin across its 95% interval (ADR `2026-11-08-caught-up-by-capability.md`; the break-even line is the price column, not the test). Since 2026-12-05 a row is one kind of work on one machine class (16, 32, 64 GB), local is one configuration nominated and frozen before the tasks it is judged on, and every rule lives in `PROTOCOL.md`, versioned: a rule changes only through a new ADR and a new version (ADR `2026-12-05-machine-class-protocol.md`). Coding comes first because commits grade themselves with their tests. The README is the study. The stay / split / switch verdict is the reader's tool for placing their own repo on the map. Pooled results across users wait for the conditions in the 10-29 ADR. GitHub: pockanoodles/Mahoraga
 
-**Stack:** Python 3.12, FastAPI, aiosqlite, anthropic SDK, httpx  
-**Trunk:** `main` — trunk-based flow: short-lived `feat/`/`fix/`/`chore/` branches → PR → CI (`pytest -m "not slow"`) → merge. Releases are tags (`v2.0`, …), not branches. Semantic-augmented routing spec: `docs/specs/semantic-routing.md`.  
-**Worktrees (2026-10-28, path 2026-12-09):** work on a branch in `.claude/worktrees/<name>` (`git worktree add -b <branch> .claude/worktrees/<name> origin/main`), the path every repo uses and `bin/check` enforces, never in the main checkout. That checkout stays on `main`: launchd runs the daemon (`com.mahoraga.orch`) and the audit worker (`com.mahoraga.audit-worker`) from its working tree, so any branch checked out there becomes their code at the next restart. After a merge, `git pull` there and `launchctl kickstart -k gui/501/<label>` both.  
-**Tests:** `pytest` from project root
+**This repo is the study only (split 2026-12, plan step 1).** The router, the HTTP app, the MCP server and the web UI left for `pockanoodles/mahoraga-router` (`~/Projects/mahoraga-router`, script `orch`), which depends on this package at a pinned commit. The study never imports the router. Routing stays the last stage, built there only once a row has crossed.
+
+**Stack:** Python 3.12, httpx, typer. Distribution `mahoraga-audit`, script `mahoraga` only.  
+**Trunk:** `main` — trunk-based flow: short-lived `feat/`/`fix/`/`chore/` branches → PR → CI (`pytest -m "not slow"`, `mahoraga bench verify`) → merge. Releases are tags (`v2.0`, …), not branches; `release.yml` publishes on every `v*` tag.  
+**Worktrees (2026-10-28, path 2026-12-09):** work on a branch in `.claude/worktrees/<name>` (`git worktree add -b <branch> .claude/worktrees/<name> origin/main`), the path every repo uses and `bin/check` enforces, never in the main checkout. That checkout stays on `main`: launchd runs the audit worker (`com.mahoraga.audit-worker`, `mahoraga agentbench worker`) from its working tree, so any branch checked out there becomes its code at the next restart. After a merge, `git pull` there and `launchctl kickstart -k gui/501/com.mahoraga.audit-worker`. Until the split's deploy (plan step 4), both `com.mahoraga.orch` and the worker still run the old `orch` entry point from here, so pulling the split onto main breaks both: stop them first, and let step 4 move the daemon to the router's checkout and reinstall the worker as `mahoraga`.  
+**Tests:** `pytest -m "not slow"` from project root. **Claims:** `mahoraga bench verify` recomputes every number in `experiments/claims.json` from committed results.
 
 ## Repo Layout
-- `backend/orchestrator/adapters/` — AgentAdapter shims (registration, capabilities, health checks)
-- `backend/orchestrator/workers/` — Worker implementations (actual task execution via subprocess/API)
-- `backend/orchestrator/routing/` — LinUCB bandit, quality scoring, reward calc, episodic memory, decision log
-- `backend/orchestrator/service/` — FastAPI app and endpoints
-- `backend/orchestrator/verifier/` — Output verification / retry gating
-- `backend/orchestrator/planning/` — Task classifier and planner
-- `backend/orchestrator/domain/` — Data models (Task, TaskAttempt, Mission, Run)
-- `frontend/` — Vanilla JS/HTML frontend
-- `tests/` — pytest suite
-
-## Key Architecture
-- Two-stage routing: keyword classifier → capability bucket → LinUCB bandit picks agent within bucket
-- 9-dimensional context vector (`routing/context.py`); feature 9 (`queue_depth_norm`) is live pool depth from ExecutionPool
-- dLinUCB (γ=0.98): discounted updates in `routing/strategies/linucb.py` `update()`
-- Composite reward: success/quality/speed/cost (per-bucket weights, learnable via OLS)
-- Spawn penalty fires when `agent_spawn_time_ms > 500`
-- State: `~/.mahoraga-v2/bandit_state.json` (bandit), `~/.mahoraga-v2/routing_decisions.db` (SQLite log)
+- `mahoraga/agentbench/` — mining tasks from a repo's commits, running agents on them, grading by the repo's tests, run manifests, the queue worker
+- `mahoraga/audit/` — capability, evidence, pricing, usage, the stay / split / switch verdict, claims
+- `mahoraga/verify.py`, `mahoraga/pass_claims.py` — recompute the claims in `experiments/claims.json`
+- `mahoraga/cli/` — the `mahoraga` command; `service.py` and `systemd.py` are the background-job machinery (the router imports them for its server)
+- `mahoraga/demo/` — the packaged demo bench and its reader
+- `mahoraga/paths.py`, `version.py`, `config.py` — state home (`$MAHORAGA_HOME`, else `~/.mahoraga-v2`), version, `ollama_base_url`
+- `experiments/` (claims and committed results), `scripts/` (site export, demo data), `site/`, `docs/`, `packaging/homebrew`, `tests/`
 
 ## Running
-- `orch serve` — backend at localhost:8000
-- `pytest` — run tests
-- `orch benchmark simulate` — strategy comparison (200 synthetic tasks)
-- `orch bench run --mode force-explore --prompts <bank.jsonl> --agents <roster>` — forced round-robin live batch
-
-## Agents
-Active (2 arms, local only): ollama:qwen3.5 (9.7B Q4_K_M, code/reasoning; also the escalation judge), ollama:granite4.1-8b (IBM, test/review/structured output)  
-Disabled in agents.yaml: qwen3-14b (dropped 2026-07-26 — Phase 4 bench put it mid-pack behind granite at ~2× the RAM), gemma4-e4b (lowest reward in every bucket, bench 2026-05-20), deepseek-r1 (unblocks at 32 GB), lfm2, claude, claude-cli (Phase 4 cost-bench arm — runs the `claude` CLI on Max-subscription auth, reports real cost; enable only for head-to-head bench runs), codex, gemini, aider, opencode, goose  
-Roster source of truth: `agents.yaml`; current snapshot in `brain/state/current_state.md`
+- `mahoraga audit mine|preflight|run|report|verdict <repo>` — the audit (`agentbench` is the old name, same commands)
+- `mahoraga audit service install` — the queue worker as a launchd job / systemd unit
+- `mahoraga bench verify` — recompute every claim
+- `pytest -m "not slow"` — run tests
 
 ## Hardware
 MacBook Pro (Nov 2024), M-series, 16 GB unified memory. Qwen3.5 9.7B Q4_K_M generates at ~14.5 t/s idle on AC, 10–11 t/s while the machine is in use (measured 2026-09-30, Ollama 0.34.4, 32k context; the earlier "~30 t/s" never held on this setup).

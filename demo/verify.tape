@@ -31,7 +31,7 @@ Set PlaybackSpeed 1.0
 # noise here, and a long prompt eats horizontal room the output needs.
 #
 # PATH is set explicitly: vhs spawns a non-interactive shell that never sources
-# a profile, so ~/.local/bin (where `orch` lives) is absent and every command
+# a profile, so ~/.local/bin (where `mahoraga` lives) is absent and every command
 # silently produces an empty frame.
 Hide
 Type `export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"`
@@ -46,7 +46,7 @@ Show
 
 Sleep 800ms
 
-Type "orch bench verify"
+Type "mahoraga bench verify"
 Sleep 400ms
 Enter
 

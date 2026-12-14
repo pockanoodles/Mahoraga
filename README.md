@@ -7,14 +7,23 @@
 
 <h1 align="center">Mahoraga</h1>
 
+<h3 align="center">What does keeping coding AI on your own machines cost?</h3>
+
 <p align="center">
-Mahoraga is a long-term study of where local AI has caught up with cloud AI. It takes real
-commits from real repositories, has a model running on hardware people own attempt each one,
-and grades every attempt with that repository's own tests. The cloud runs the same tasks, and
-every result carries its date, because the line is expected to move. So far local hasn't
-caught up on any coding work measured, since on the same 47 tasks a 16 GB laptop solved 17
-and Claude Code solved all 47, on Opus 5.5 and on Haiku 5.5 at about a cent a task. With
-Claude Code driving the local model as well, local solved 34.
+As of November 2026, a lot: on the same 47 real commits, a 16 GB laptop solved 17 and Claude
+Code solved all 47, at about a cent a task on Haiku 5.5.
+</p>
+
+<p align="center">
+Mahoraga is a dated map of where local AI has caught up with cloud AI. Each attempt is graded
+by the repository's own tests, and every result carries its date, because the line is
+expected to move.
+</p>
+
+<p align="center">
+Look at a recorded run first, on your own machine and with nothing sent to the cloud:<br>
+<code>pipx install mahoraga-audit &amp;&amp; mahoraga demo</code><br>
+It prints the report of 18 real commits attempted by two local models.
 </p>
 
 <p align="center">
@@ -152,7 +161,7 @@ a local success saves. At that price local would have to resolve 95% of the task
 on to break even, so the verdict is a confident stay, since splitting would cost about $77
 a month more than it saves.
 
-The rules below are the ones in `backend/orchestrator/audit/verdict.py`. They run on the
+The rules below are the ones in `mahoraga/audit/verdict.py`. They run on the
 task-weighted rate and its Wilson interval, which uses the number of tasks and not the number of attempts, because repeats
 of one task are not independent draws. A queued task is one that can wait for an overnight
 run, and by default 25% of your cloud tasks count as queueable. Each failed local attempt
@@ -273,8 +282,7 @@ the terminal. They're saved in `usage.json` next to your benches and never leave
 machine. When the job ends, `morning.txt` in the bench directory holds the report and the
 verdict, and on macOS a notification gives the resolved count and the call. Each step also has its
 own command (`mine`, `doctor`, `queue add`, `service install`) for when you want to run
-it by hand. `orch` still works as an alias for `mahoraga`, and `orch agentbench` for
-`mahoraga audit`.
+it by hand. `mahoraga agentbench` still works as an alias for `mahoraga audit`.
 
 To work on Mahoraga itself:
 
@@ -293,7 +301,6 @@ only when you pass `--allow-cloud` for that run, and the queue refuses cloud arm
 nothing unattended sends code. When it does run, Claude Code reads the task's copy of the
 repository and its traffic goes through a proxy that allows only api.anthropic.com and
 logs every connection. [`DATAFLOW.md`](DATAFLOW.md) lists every place data can go,
-including the app's router,
 and the privacy policy is at
 [kaitosoeno.com/mahoraga/privacy](https://kaitosoeno.com/mahoraga/privacy/).
 
@@ -306,12 +313,10 @@ and the privacy policy is at
 - [Getting started](docs/getting-started.md)
 - [Configuration](docs/configuration.md)
 - [CLI reference](docs/cli-reference.md)
-- [Design specifications](docs/specs/)
 - [Current research state](brain/state/current_state.md)
 
-Mahoraga also has a local app, an HTTP API, an MCP server and a router between local and
-cloud models. They came before the study and no number on the map depends on them, so they
-are documented on their own in [`docs/app.md`](docs/app.md).
+The local app, the HTTP API, the MCP server and the router between local and cloud models
+live in [pockanoodles/mahoraga-router](https://github.com/pockanoodles/mahoraga-router).
 
 ## Development
 

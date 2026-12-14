@@ -6,7 +6,8 @@ code is wrong, not this page.
 
 The privacy policy on top of this page, written for visitors, is at
 [kaitosoeno.com/mahoraga/privacy](https://kaitosoeno.com/mahoraga/privacy/). A change here
-belongs there too (`site/content/privacy.ts`).
+belongs there too (`site/content/privacy.ts`). The router and app, and where their data goes,
+are in [pockanoodles/mahoraga-router](https://github.com/pockanoodles/mahoraga-router).
 
 ## At a glance
 
@@ -16,12 +17,8 @@ belongs there too (`site/content/privacy.ts`).
 | Anthropic (the audit's cloud arm, off unless you pass `--allow-cloud`) | What Claude Code reads of the task's repository, the task prompt, and its tool output | A `claude:<model>` arm measures the cloud agent the local ones would replace, on the same tasks. |
 | Ollama on `localhost:11434` | Task prompts and the repository context the agent reads | The local model answers the task. This stays on your machine unless you point `OLLAMA_BASE_URL` elsewhere. |
 | Your repository's own git remote (only for a `queue add --follow --fetch` job) | A `git fetch`, which sends nothing of yours beyond the request | A followed repository is mined again as others push to it. |
-| Anthropic (router escalation, on by default) | The prompt of a task the local answer failed, through the `claude` CLI under your login or through `ANTHROPIC_API_KEY` | A failed local answer is re-run on a cloud model. `MAHORAGA_CASCADE=off` stops it. |
-| Anthropic (planner and verifier) | Mission text and task output | Only when the `claude` backend is enabled, which it is not in the shipped configuration. |
 | Ollama's registry | A request for a model name | `ollama pull` fetches the model. |
-| Hugging Face | A request for the `all-MiniLM-L6-v2` model, no task data | The optional semantic memory extra downloads it once. |
 | GitHub (EvalPlus release) | A request for the HumanEval+ file | Only when you run `experiments/build_humaneval_bank.py fetch` to rebuild the benchmark bank. |
-| Telegram | The messages you route through it | Only when you set `TELEGRAM_BOT_TOKEN`. |
 | This project's servers | Nothing | There are none. |
 
 ## The audit (`mahoraga audit …`)
@@ -117,55 +114,21 @@ sends your code out.
 - Once the code reaches Anthropic, the terms in "When the cloud arm is Anthropic" below
   apply.
 
-## The router (`mahoraga serve`, the MCP bridge)
-
-The router answers tasks with a local model first, and it is the one part that can send a
-task to the cloud.
-
-- **Escalation is on by default.** When the local judge rejects a local answer, or the
-  answer doesn't run, the router re-runs that task on the escalation arm. The default arm
-  is the `claude` command-line tool, so the task's prompt goes to Anthropic under your own
-  Claude login. If the tool isn't installed, nothing is sent and the local answer is
-  served.
-- **It is capped.** At most 25 escalations a UTC day
-  (`MAHORAGA_ESCALATE_MAX_PER_DAY`), so a bad judge day can't send everything.
-- **It can be switched off.** `MAHORAGA_CASCADE=off` keeps every task on the machine.
-  `MAHORAGA_ESCALATE_TO=claude` uses your `ANTHROPIC_API_KEY` instead of the CLI.
-- **Other cloud arms are off.** The arms for Claude's API, Codex, Gemini and the other
-  hosted agents are disabled in `agents.yaml`. Turning one on sends that arm's tasks to
-  its vendor. The planner and the output verifier also call Anthropic's API, but only when
-  the `claude` backend is enabled, and `ENABLED_BACKENDS` ships as `["ollama"]`.
-- **The Telegram channel is off unless configured.** It talks to Telegram only when
-  `TELEGRAM_BOT_TOKEN` is set.
-
 ## Downloads
 
 - **Models** come from Ollama's registry when you run `ollama pull`.
 - **The benchmark bank** is built from the public EvalPlus release on GitHub when you run
   `experiments/build_humaneval_bank.py fetch`. The committed bank needs no download.
-- **Semantic memory**, an optional extra (`requirements-semantic.txt`), downloads the
-  `all-MiniLM-L6-v2` embedding model from Hugging Face on first use. It sends no task
-  data, only the request for the model.
 
 ## Local files
 
-The router's decisions, memory and funnel log live under `~/.mahoraga-v2/`. The funnel
-hook records the path, extension and line counts of files Claude Code writes, never their
-contents. All of it stays on disk until you delete it.
-
-## The app
-
-The app is served by the engine on your machine and talks only to that engine. Its fonts
-are bundled, so opening it makes no request to Google or anyone else. Links to GitHub open
-only when you click them.
+The audit's benches, queue and logs live under `~/.mahoraga-v2/`. All of it stays on disk
+until you delete it.
 
 ## When the cloud arm is Anthropic
 
-Escalation, `orch bench repro` and the `claude` worker send the task's prompt to Anthropic,
-whether through the `claude` command-line tool on a Claude subscription (`claude-cli`) or
-through an API key (`claude`). The audit's cloud arm sends what Claude Code reads of the
-task's repository. In the router a prompt can contain your code, because the task is
-whatever you asked it to do. Once it reaches Anthropic, how long it is kept and
+The audit's cloud arm sends what Claude Code reads of the task's repository. Once it
+reaches Anthropic, how long it is kept and
 whether it is used for training are set by Anthropic's terms and your account settings,
 not by Mahoraga, and this project can't promise anything about them. Read
 [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy) before you send

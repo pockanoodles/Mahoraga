@@ -15,12 +15,12 @@ from pathlib import Path
 
 import pytest
 
-from backend.orchestrator import demo
-from backend.orchestrator.agentbench.report import outcome, summarise
-from backend.orchestrator.agentbench.runner import load_attempts
-from backend.orchestrator.agentbench.stats import task_rate
-from backend.orchestrator.audit import claims as audit_claims
-from backend.orchestrator.audit.verdict import Assumptions, Billing, decide
+from mahoraga import demo
+from mahoraga.agentbench.report import outcome, summarise
+from mahoraga.agentbench.runner import load_attempts
+from mahoraga.agentbench.stats import task_rate
+from mahoraga.audit import claims as audit_claims
+from mahoraga.audit.verdict import Assumptions, Billing, decide
 
 ROOT = Path(__file__).resolve().parents[2]
 CLAIMS = ROOT / "experiments" / "claims.json"

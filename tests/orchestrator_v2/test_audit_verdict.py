@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from backend.orchestrator.agentbench.stats import Rate, task_rate
-from backend.orchestrator.audit import pricing
-from backend.orchestrator.audit.verdict import (
+from mahoraga.agentbench.stats import Rate, task_rate
+from mahoraga.audit import pricing
+from mahoraga.audit.verdict import (
     SPLIT, STAY, SWITCH, Assumptions, Billing, Evidence, breakeven_rate, decide, materiality,
     render,
 )
@@ -170,7 +170,7 @@ def test_nothing_pays_when_a_cloud_task_costs_less_than_the_electricity():
 def test_no_rate_pays_when_a_cloud_task_and_triage_are_both_free():
     import math
 
-    from backend.orchestrator.audit.verdict import cloud_side
+    from mahoraga.audit.verdict import cloud_side
 
     free = Assumptions(tasks_per_month=200, triage_minutes=0)
     assert breakeven_rate(ev(10), free, 0.0) == math.inf
@@ -270,7 +270,7 @@ def test_render_lists_every_assumption():
 
 
 def test_the_saving_is_what_the_cloud_spent_on_the_tasks_local_resolved():
-    from backend.orchestrator.audit.verdict import attempt_cost, cloud_side, triage_cost
+    from mahoraga.audit.verdict import attempt_cost, cloud_side, triage_cost
 
     # Local solves the two cheap tasks of four; the cloud solves all four.
     side = cloud_side("claude:m / blind", [(1.0, 1.0, 0.10), (1.0, 1.0, 0.20),
@@ -296,7 +296,7 @@ def test_the_saving_is_what_the_cloud_spent_on_the_tasks_local_resolved():
 
 
 def test_a_repeated_local_solve_weights_its_task_and_no_solve_falls_back_to_the_mean():
-    from backend.orchestrator.audit.verdict import cloud_side
+    from mahoraga.audit.verdict import cloud_side
 
     side = cloud_side("c", [(0.5, 1.0, 0.10), (1.0, 0.0, 0.40)])
     assert side.usd_saved == pytest.approx((0.5 * 0.10 + 0.40) / 1.5)
@@ -308,7 +308,7 @@ def test_a_repeated_local_solve_weights_its_task_and_no_solve_falls_back_to_the_
 
 
 def test_on_a_flat_plan_the_cloud_arm_adds_its_rate_and_no_price():
-    from backend.orchestrator.audit.verdict import cloud_side
+    from mahoraga.audit.verdict import cloud_side
 
     side = cloud_side("c", [(1.0, 1.0, 0.1)] * 5)
     v = decide(ev(4), A, Billing.subscription(pricing.plan("claude-max-5x"),
@@ -318,7 +318,7 @@ def test_on_a_flat_plan_the_cloud_arm_adds_its_rate_and_no_price():
 
 
 def test_cloud_evidence_pairs_by_task_on_the_benches_and_needs_a_cost(tmp_path):
-    from backend.orchestrator.audit.evidence import cloud_from_benches
+    from mahoraga.audit.evidence import cloud_from_benches
 
     b = _bench(tmp_path, "one", {"s1": [True], "s2": [False], "s3": [True]}, cond="blind")
     _attempts(b, {"s1": [True], "s2": [True]}, "claude:m", "blind", cost=0.2)
@@ -340,7 +340,7 @@ def test_cloud_evidence_pairs_by_task_on_the_benches_and_needs_a_cost(tmp_path):
 
 
 def test_a_cloud_attempt_on_a_task_local_never_ran_needs_no_cost(tmp_path):
-    from backend.orchestrator.audit.evidence import cloud_from_benches
+    from mahoraga.audit.evidence import cloud_from_benches
 
     # s3 is one of the bench's tasks, but only the cloud arm tried it, and recorded no cost.
     b = _bench(tmp_path, "one", {"s1": [True], "s2": [False], "s3": []}, cond="blind")
@@ -356,7 +356,7 @@ def _regrade(b, sha, grading):
 
 
 def test_cloud_evidence_checks_the_grading_only_on_the_tasks_it_reads(tmp_path):
-    from backend.orchestrator.audit.evidence import cloud_from_benches
+    from mahoraga.audit.evidence import cloud_from_benches
 
     b = _bench(tmp_path, "one", {"s1": [True], "s2": [False], "s3": []}, cond="blind")
     _attempts(b, {"s1": [True], "s2": [True]}, "claude:m", "blind", cost=0.2)
@@ -369,7 +369,7 @@ def test_cloud_evidence_checks_the_grading_only_on_the_tasks_it_reads(tmp_path):
 
 
 def test_exported_rows_never_pool_two_gradings():
-    from backend.orchestrator.audit.claims import evidence, metrics
+    from mahoraga.audit.claims import evidence, metrics
 
     rows = [_row("a", True), {**_row("b", False), "grading": "v1"}]
     with pytest.raises(ValueError, match="grading v0, v1"):
@@ -384,7 +384,7 @@ def test_exported_rows_never_pool_two_gradings():
 
 
 def test_a_claim_priced_by_its_versus_slice_uses_the_cloud_cost():
-    from backend.orchestrator.audit.claims import metrics, priced
+    from mahoraga.audit.claims import metrics, priced
 
     laptop = [_row(f"s{i}", i < 3, secs=1200.0) for i in range(10)]
     cloud = [{**_row(f"s{i}", True, arm="claude:m", machine="OptiPlex 7070, 15 GB"),
@@ -416,7 +416,7 @@ def test_a_claim_priced_by_its_versus_slice_uses_the_cloud_cost():
 
 
 def evidence_of(rows):
-    from backend.orchestrator.audit.claims import evidence
+    from mahoraga.audit.claims import evidence
     return evidence(rows)
 
 
@@ -427,7 +427,7 @@ def _attempts(b, results: dict[str, list[bool]], arm: str, cond: str = "feedback
               tier: str = "test-verified", run_id: str = "", cost: float | None = None):
     from dataclasses import asdict
 
-    from backend.orchestrator.agentbench.runner import Attempt
+    from mahoraga.agentbench.runner import Attempt
 
     b.attempts.mkdir(parents=True, exist_ok=True)
     for sha, outs in results.items():
@@ -442,7 +442,7 @@ def _attempts(b, results: dict[str, list[bool]], arm: str, cond: str = "feedback
 
 def _bench(tmp_path: Path, name: str, results: dict[str, list[bool]], arm="fake:m",
            cond="feedback", tier="test-verified", machine: dict | None = None):
-    from backend.orchestrator.agentbench.bank import Bench, Task
+    from mahoraga.agentbench.bank import Bench, Task
 
     repo = tmp_path / name
     repo.mkdir()
@@ -458,7 +458,7 @@ def _bench(tmp_path: Path, name: str, results: dict[str, list[bool]], arm="fake:
 
 
 def test_evidence_pools_tasks_across_repos_as_units(tmp_path):
-    from backend.orchestrator.audit.evidence import from_benches
+    from mahoraga.audit.evidence import from_benches
 
     a = _bench(tmp_path, "one", {"s1": [True, True, True], "s2": [False]})
     b = _bench(tmp_path, "two", {"s1": [False], "s3": [True]})  # same sha, other repo
@@ -471,7 +471,7 @@ def test_evidence_pools_tasks_across_repos_as_units(tmp_path):
 
 
 def test_evidence_refuses_a_missing_arm_and_mixed_tiers(tmp_path):
-    from backend.orchestrator.audit.evidence import from_benches
+    from mahoraga.audit.evidence import from_benches
 
     a = _bench(tmp_path, "one", {"s1": [True]})
     with pytest.raises(ValueError, match="no attempts"):
@@ -487,7 +487,7 @@ STUDIO = {"model": "Mac16,9", "memory_gb": 64}
 
 
 def _export(tmp_path, benches) -> list[dict]:
-    from backend.orchestrator.agentbench import export
+    from mahoraga.agentbench import export
 
     path = tmp_path / "out" / "attempts.jsonl"
     export.write(path, benches)
@@ -504,7 +504,7 @@ def test_export_keeps_counted_attempts_on_live_tasks_with_their_machine(tmp_path
 
 
 def test_export_says_each_attempts_limit_and_whether_it_ran_out(tmp_path):
-    from backend.orchestrator.agentbench.export import limit_of
+    from mahoraga.agentbench.export import limit_of
 
     rows = _export(tmp_path, [_bench(tmp_path, "one", {"s1": [True]}, machine=STUDIO)])
     assert (rows[0]["timed_out"], rows[0]["limit_s"]) == (False, 1200.0)  # the default
@@ -520,7 +520,7 @@ def _row(sha, ok, *, limit=1200.0, late=False, arm="x:m", machine="Mac16,1, 16 G
 
 
 def test_an_attempt_that_ended_inside_a_shorter_limit_stands_at_a_longer_one():
-    from backend.orchestrator.audit.claims import metrics
+    from mahoraga.audit.claims import metrics
 
     rows = [_row("a", True),                                   # ended on its own at 20 min
             _row("b", False, late=True), _row("b", True, limit=5400.0),  # cut, then rerun
@@ -537,7 +537,7 @@ def test_an_attempt_that_ended_inside_a_shorter_limit_stands_at_a_longer_one():
 
 
 def test_a_claim_counts_the_attempts_that_lost_a_model_request():
-    from backend.orchestrator.audit.claims import metrics
+    from mahoraga.audit.claims import metrics
 
     rows = [{**_row("a", True), "request_errors": 0}, {**_row("b", False), "request_errors": 3},
             {**_row("c", True), "request_errors": 1}]
@@ -548,7 +548,7 @@ def test_a_claim_counts_the_attempts_that_lost_a_model_request():
 
 
 def test_a_claimed_stay_read_off_timeouts_is_not_decided():
-    from backend.orchestrator.audit.claims import metrics
+    from mahoraga.audit.claims import metrics
 
     rows = ([_row(f"s{i}", False, late=True, secs=1200.0) for i in range(6)]
             + [_row(f"t{i}", i < 1, secs=300.0) for i in range(4)])
@@ -562,7 +562,7 @@ def test_a_claimed_stay_read_off_timeouts_is_not_decided():
 
 
 def test_a_paired_claim_counts_the_tasks_only_one_side_solved():
-    from backend.orchestrator.audit.claims import metrics
+    from mahoraga.audit.claims import metrics
 
     laptop = [_row(s, ok) for s, ok in zip("abcdef", (True, False, False, True, False, False))]
     studio = [_row(s, ok, arm="x:big", machine="Mac17,14, 64 GB")
@@ -584,7 +584,7 @@ def test_a_paired_claim_counts_the_tasks_only_one_side_solved():
 
 
 def test_the_standing_reads_the_gap_against_the_margin():
-    from backend.orchestrator.audit.capability import MARGIN, standing
+    from mahoraga.audit.capability import MARGIN, standing
 
     assert MARGIN == 0.10  # ADR 2026-11-08-caught-up-by-capability; a change needs a new one
     assert standing(0.50, 0.76) == "behind"
@@ -596,7 +596,7 @@ def test_the_standing_reads_the_gap_against_the_margin():
 
 
 def test_a_capability_claim_reads_the_versus_slice_as_the_cloud():
-    from backend.orchestrator.audit.claims import metrics
+    from mahoraga.audit.claims import metrics
 
     local = [_row(s, s in "ab") for s in "abcdefghij"]
     cloud = [_row(s, s != "a", arm="x:big", machine="Mac17,14, 64 GB") for s in "abcdefghij"]
@@ -616,7 +616,7 @@ def test_a_capability_claim_reads_the_versus_slice_as_the_cloud():
 
 
 def test_pairing_follows_a_sha_that_lengthened_and_refuses_an_ambiguous_one():
-    from backend.orchestrator.audit.claims import metrics
+    from mahoraga.audit.claims import metrics
 
     claim = {"select": {"arm": "x:m", "cond": "blind"},
              "versus": {"select": {"arm": "x:big", "cond": "blind"}}}
@@ -633,7 +633,7 @@ def test_pairing_follows_a_sha_that_lengthened_and_refuses_an_ambiguous_one():
 
 
 def test_verify_reads_the_versus_artifact(tmp_path):
-    from backend.orchestrator.routing.benchmark.verify import verify_claim
+    from mahoraga.verify import verify_claim
 
     def write(name, rows):
         (tmp_path / name).write_text("".join(json.dumps(r) + "\n" for r in rows))
@@ -655,9 +655,9 @@ def test_verify_reads_the_versus_artifact(tmp_path):
 
 
 def test_claim_metrics_are_the_verdict_engines_numbers(tmp_path):
-    from backend.orchestrator.audit.claims import metrics
-    from backend.orchestrator.audit.evidence import from_benches
-    from backend.orchestrator.audit.verdict import breakeven_cloud_cost
+    from mahoraga.audit.claims import metrics
+    from mahoraga.audit.evidence import from_benches
+    from mahoraga.audit.verdict import breakeven_cloud_cost
 
     benches = [_bench(tmp_path, "one", {f"s{i}": [i < 3] for i in range(12)}, machine=STUDIO),
                _bench(tmp_path, "two", {f"s{i}": [i < 1] for i in range(8)}, machine=STUDIO)]
@@ -678,7 +678,7 @@ def test_claim_metrics_are_the_verdict_engines_numbers(tmp_path):
 
 
 def test_claims_split_by_commit_date_and_refuse_two_machines():
-    from backend.orchestrator.audit.claims import metrics
+    from mahoraga.audit.claims import metrics
 
     def row(sha, committed, ok, machine="Mac16,9, 64 GB"):
         return {"repo": "r", "sha": sha, "committed": committed, "arm": "x:m", "cond": "blind",
@@ -706,7 +706,7 @@ def test_claims_split_by_commit_date_and_refuse_two_machines():
 
 
 def test_verify_checks_an_agentbench_claim_and_its_call(tmp_path):
-    from backend.orchestrator.routing.benchmark.verify import verify_claim
+    from mahoraga.verify import verify_claim
 
     b = _bench(tmp_path, "one", {f"s{i}": [i < 2] for i in range(10)}, machine=STUDIO)
     rows = _export(tmp_path, [b])
@@ -736,7 +736,7 @@ def _plain(output: str) -> str:
 def test_cli_verdict(tmp_path, monkeypatch):
     from typer.testing import CliRunner
 
-    from backend.orchestrator.cli.commands.agentbench import app
+    from mahoraga.cli.agentbench import app
 
     monkeypatch.setenv("MAHORAGA_AGENTBENCH_ROOT", str(tmp_path / "state"))
     _bench(tmp_path, "one", {f"s{i}": [i < 2] for i in range(10)})
@@ -756,7 +756,7 @@ def test_cli_verdict(tmp_path, monkeypatch):
 def test_cli_verdict_prices_with_a_cloud_arm(tmp_path, monkeypatch):
     from typer.testing import CliRunner
 
-    from backend.orchestrator.cli.commands.agentbench import app
+    from mahoraga.cli.agentbench import app
 
     monkeypatch.setenv("MAHORAGA_AGENTBENCH_ROOT", str(tmp_path / "state"))
     b = _bench(tmp_path, "one", {f"s{i}": [i < 2] for i in range(10)})
@@ -773,7 +773,7 @@ def test_cli_verdict_prices_with_a_cloud_arm(tmp_path, monkeypatch):
 
 
 def test_evidence_refuses_attempts_from_two_machines(tmp_path):
-    from backend.orchestrator.audit.evidence import from_benches
+    from mahoraga.audit.evidence import from_benches
 
     laptop = {"model": "Mac16,7", "memory_gb": 16}
     a = _bench(tmp_path, "one", {"s1": [True]}, machine=laptop)
@@ -785,7 +785,7 @@ def test_evidence_refuses_attempts_from_two_machines(tmp_path):
 
 
 def test_an_answer_about_payment_reads_as_a_plan_or_a_spend():
-    from backend.orchestrator.audit.usage import parse_payment
+    from mahoraga.audit.usage import parse_payment
 
     assert parse_payment("150") == {"api_spend": 150.0}
     assert parse_payment("$150") == {"api_spend": 150.0}
@@ -797,7 +797,7 @@ def test_an_answer_about_payment_reads_as_a_plan_or_a_spend():
 
 
 def test_usage_is_saved_only_when_the_verdict_can_use_it(tmp_path):
-    from backend.orchestrator.audit import usage
+    from mahoraga.audit import usage
 
     with pytest.raises(ValueError, match="exactly one"):
         usage.save(tmp_path, usage.Usage(tasks_per_month=10))
@@ -812,8 +812,8 @@ def test_usage_is_saved_only_when_the_verdict_can_use_it(tmp_path):
 def test_cli_verdict_uses_the_saved_usage_and_flags_override_it(tmp_path, monkeypatch):
     from typer.testing import CliRunner
 
-    from backend.orchestrator.audit import usage
-    from backend.orchestrator.cli.commands.agentbench import app
+    from mahoraga.audit import usage
+    from mahoraga.cli.agentbench import app
 
     monkeypatch.setenv("MAHORAGA_AGENTBENCH_ROOT", str(tmp_path / "state"))
     _bench(tmp_path, "one", {f"s{i}": [i < 2] for i in range(10)})
@@ -827,3 +827,21 @@ def test_cli_verdict_uses_the_saved_usage_and_flags_override_it(tmp_path, monkey
     run = CliRunner().invoke(app, args + ["--json", "--tasks-per-month", "40", "--plan", "claude-pro"])
     assert run.exit_code == 0, run.output
     assert json.loads(run.output)["assumptions"]["tasks_per_month"] == 40
+
+
+# Moved from test_audit_api.py when the app left the study (2026-12).
+def test_breakeven_rate_is_where_the_net_crosses_zero():
+    def evidence(point: float) -> Evidence:
+        return Evidence(rate=Rate(point, point, point, 50, 50), minutes_per_attempt=10,
+                        tier="test-verified", label="x")
+
+    a = Assumptions(tasks_per_month=100, deferrable_share=1.0, triage_minutes=6, hourly_usd=60,
+                    watts=40, usd_per_kwh=0.30)
+    p_star = breakeven_rate(evidence(0.5), a, cloud_per_task=4.0)
+    assert 0 < p_star < 1
+    v = decide(evidence(p_star), a, Billing.api(400))  # $4 a cloud task
+    assert v.monthly_usd == pytest.approx((0, 0, 0), abs=1e-9)
+    assert f"≥ {p_star:.0%}" in v.sensitivity[0]  # the verdict prints this same number
+    assert breakeven_rate(evidence(0.5), a, 8.0) < p_star  # dearer cloud tasks: local pays sooner
+    hog = Assumptions(tasks_per_month=100, watts=400, usd_per_kwh=3.0)  # $0.20 of power an attempt
+    assert breakeven_rate(evidence(0.5), hog, cloud_per_task=0.10) > 1  # no rate pays

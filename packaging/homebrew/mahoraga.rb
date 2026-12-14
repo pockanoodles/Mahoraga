@@ -6,9 +6,8 @@ class Mahoraga < Formula
   # The sdist attached to the GitHub release, not the auto-generated "Source
   # code" archive for the tag: only the sdist has the web UI built into it.
   url "https://github.com/pockanoodles/Mahoraga/releases/download/v2.1.0/mahoraga_audit-2.1.0.tar.gz"
-  # PLACEHOLDER until v2.1.0 is released: replace with the sdist's sha256
-  # (the release job prints it; see README.md in this directory).
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  # The sdist's sha256, from the release's SHA256SUMS.
+  sha256 "2ece61a8a136633627ce22785331162f269e059829ffbe9b429eed5253addf3a"
   license "MIT"
 
   depends_on "python-setuptools" => :build

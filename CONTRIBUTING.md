@@ -57,8 +57,8 @@ the artifact and add the claim. To change one, change the data behind it.
 
 A release is a tag. Set the version in `mahoraga/__version__.py`,
 merge, then push `vX.Y.Z`. The Release workflow builds the packages,
-checks the tag matches the version, and publishes to PyPI, GitHub Releases and
-`ghcr.io`. To try the build without publishing, run the workflow by hand from a
+checks the tag matches the version, and publishes to PyPI and GitHub Releases
+(the Docker image left with the router). To try the build without publishing, run the workflow by hand from a
 branch.
 
 ## Security

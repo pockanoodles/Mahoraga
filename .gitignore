@@ -3,11 +3,9 @@ venv/
 __pycache__/
 *.pyc
 *.egg-info/
-# Build outputs: the wheel and sdist, and the web UI that scripts/build_ui.sh
-# copies into the package (it is built, never committed).
+# Build outputs: the wheel and sdist.
 /dist/
 /build/
-backend/orchestrator/service/ui/
 .pytest_cache/
 *.db
 .env
@@ -15,7 +13,7 @@ backend/orchestrator/service/ui/
 .aider.*
 # experiments/ is scratch: local prompt banks, model outputs, working runs.
 # Published evidence is opted in explicitly below — a file becomes committable
-# when it backs a claim in experiments/claims.json, and `orch bench verify`
+# when it backs a claim in experiments/claims.json, and `mahoraga bench verify`
 # fails if a claimed artifact is missing. Use `experiments/*` rather than
 # `experiments/`: git will not descend into an excluded directory, so a bare
 # directory rule makes the negations below silently inert.
@@ -42,9 +40,9 @@ experiments/agent_edit/results/*.chat.md
 # Audit attempts behind the October report, one line each (`mahoraga audit export`).
 !experiments/agentbench/
 !experiments/agentbench/*.jsonl
-# The demo bench `mahoraga demo` serves, built from that probe by
-# scripts/build_demo_data.py: its tasks file ships with the package.
-!backend/orchestrator/demo/data/**/tasks.jsonl
+# The demo bench, built from that probe by scripts/build_demo_data.py: its
+# tasks file ships with the package.
+!mahoraga/demo/data/**/tasks.jsonl
 .claude/
 
 # Local AI-call context / build scaffolding — never pushed
@@ -61,12 +59,6 @@ brain/decisions/log.md
 # Demo source footage — large, regenerable, and not part of the product.
 demo/raw/
 
-# Rendered film — 26MB, regenerable with demo/assemble.sh
-demo/out/
-
-# Per-seed sweep state (bandit state, episodic memory, embedding caches) from
-# `orch benchmark` runs. The summaries beside it are the result artifacts.
-benchmarks/results/*/_runs/
 *.sqlite
 *.sqlite3
 *_cache.json

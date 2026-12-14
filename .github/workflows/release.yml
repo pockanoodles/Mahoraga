@@ -1,7 +1,7 @@
 name: Release
 
-# Pushing a tag such as v2.1.0 publishes that version to PyPI, to GitHub
-# Releases and to ghcr.io. "Run workflow" on a branch runs the same build and
+# Pushing a tag such as v2.1.0 publishes that version to PyPI and to GitHub
+# Releases (the Docker image left with the router in 2026-12). "Run workflow" on a branch runs the same build and
 # the same checks but publishes nothing, so the pipeline can be tried first.
 #
 # The one-time setup (PyPI trusted publisher, the pypi environment, GHCR

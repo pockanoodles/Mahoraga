@@ -13,12 +13,12 @@ covers the venv, ~/.local/bin, and Homebrew, plus any KEY=VALUE lines from
 `~/.mahoraga-v2/service.env`. Edit that file and re-run the install to change
 a job's configuration.
 
-A `Job` names the label, the arguments after `mahoraga`, and the log. On a
-machine where the user has no GUI login (the Studio, reached over ssh, where
-someone else is at the console), the GUI domain doesn't exist, so the job goes
-into the user's background domain with `LimitLoadToSessionType = Background`. A
-job there starts again after a reboot only once the user has a session; an ssh
-login is enough.
+A `Job` names the label, its program (`mahoraga` unless it says otherwise),
+the arguments after it, and the log. On a machine where the user has no GUI
+login (the Studio, reached over ssh, where someone else is at the console), the
+GUI domain doesn't exist, so the job goes into the user's background domain
+with `LimitLoadToSessionType = Background`. A job there starts again after a
+reboot only once the user has a session; an ssh login is enough.
 """
 from __future__ import annotations
 
@@ -40,20 +40,29 @@ _PROJECT_ROOT = Path(__file__).parents[2]
 _SERVICE_ENV_FILE = paths.home() / "service.env"
 
 
-def _orch_bin() -> Path:
-    """`mahoraga` beside the interpreter running this, so a pip or Homebrew
-    install finds its own; the repo's venv otherwise."""
-    beside = Path(sys.executable).parent / "mahoraga"
-    return beside if beside.exists() else _PROJECT_ROOT / ".venv" / "bin" / "mahoraga"
+def _program_root(job: "Job") -> Path:
+    """The checkout whose venv holds the job's program: this one for
+    `mahoraga`, the job's own working directory for any other program."""
+    return _PROJECT_ROOT if job.program == "mahoraga" else job.workdir
+
+
+def _program_bin(job: "Job") -> Path:
+    """The job's program beside the interpreter running this, so a pip or
+    Homebrew install finds its own; its checkout's venv otherwise."""
+    beside = Path(sys.executable).parent / job.program
+    return beside if beside.exists() else _program_root(job) / ".venv" / "bin" / job.program
 
 
 @dataclass(frozen=True)
 class Job:
     label: str
-    args: tuple[str, ...]          # after `mahoraga`
+    args: tuple[str, ...]          # after the program
     log: Path
     workdir: Path = _PROJECT_ROOT
     env: dict[str, str] = field(default_factory=dict)   # on top of _build_environment()
+    # The console script the job runs. The router installs `orch serve` through
+    # this same machinery, with its own program and working directory.
+    program: str = "mahoraga"
 
     @property
     def plist(self) -> Path:
@@ -179,7 +188,7 @@ def _render_env_entries(env: dict[str, str]) -> str:
 def render_plist(job: Job) -> str:
     environment = {**_build_environment(), **job.env}
     return _PLIST_TEMPLATE.format(
-        label=_xml_escape(job.label), orch_bin=_xml_escape(str(_orch_bin())),
+        label=_xml_escape(job.label), orch_bin=_xml_escape(str(_program_bin(job))),
         args="\n".join(f"        <string>{_xml_escape(a)}</string>" for a in job.args),
         session=("" if _domain().startswith("gui/") else
                  "\n    <key>LimitLoadToSessionType</key>\n    <string>Background</string>\n"),
@@ -273,9 +282,10 @@ def running(job: Job) -> bool:
 
 
 def install_job(job: Job, cli: str) -> None:
-    binary = _orch_bin()
+    binary = _program_bin(job)
     if not binary.exists():
-        typer.echo(f"mahoraga not found at {binary}. Run `pip install -e .` first.", err=True)
+        typer.echo(f"{job.program} not found at {binary}. Run `pip install -e .` in "
+                   f"{_program_root(job)} first.", err=True)
         raise typer.Exit(1)
     if _linux():
         return systemd.install(job, binary, {**_build_environment(), **job.env}, cli)

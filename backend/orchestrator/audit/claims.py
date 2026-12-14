@@ -50,6 +50,7 @@ standing at the fixed margin (capability.py).
 from __future__ import annotations
 
 import statistics
+from dataclasses import replace
 from collections import defaultdict
 from typing import Any, Optional
 
@@ -57,8 +58,9 @@ from backend.orchestrator.agentbench.proc import one_grading
 from backend.orchestrator.agentbench.stats import mcnemar_exact, task_rate
 
 from .capability import capability
-from .verdict import (Assumptions, Billing, CloudSide, Evidence, breakeven_cloud_cost,
-                      breakeven_rate, cloud_side, decide)
+from .verdict import (TRIAGE_MINUTES, Assumptions, Billing, CloudSide, Evidence,
+                      breakeven_cloud_cost, breakeven_rate, cloud_cost_per_solved, cloud_side,
+                      decide, local_cost_per_solved, price_of_privacy)
 
 SELECT_KEYS = {"arm", "cond", "repos", "machine", "committed_from", "committed_before",
                "tasks_of", "limit_s"}
@@ -187,6 +189,29 @@ def paired(this: list[dict], other: list[dict]) -> dict[str, float]:
             "mcnemar_p": mcnemar_exact(only_a, only_b)}
 
 
+def privacy_metrics(ev, a: Assumptions, cloud) -> dict[str, Optional[float]]:
+    """Local's and the cloud tier's cost per solved task, and local minus cloud
+    (the price of privacy), with its range: across the ends of local's 95%
+    interval on the rate, and across the triage minutes the site offers.
+    The cloud side has no range: its cost is measured."""
+    theirs = cloud_cost_per_solved(cloud)
+
+    def price(rate=None, minutes=None) -> Optional[float]:
+        at = a if minutes is None else replace(a, triage_minutes=minutes)
+        return price_of_privacy(local_cost_per_solved(ev, at, rate), theirs)
+
+    triage = [price(minutes=m) for m in TRIAGE_MINUTES]
+    return {
+        "local_usd_per_solved": local_cost_per_solved(ev, a),
+        "cloud_usd_per_solved": theirs,
+        "privacy_usd": price(),
+        # a higher rate costs less, so hi gives the low end; no solves at lo is no price
+        "privacy_usd_rate_lo": price(ev.rate.hi), "privacy_usd_rate_hi": price(ev.rate.lo),
+        "privacy_usd_triage_lo": None if None in triage else min(triage),
+        "privacy_usd_triage_hi": None if None in triage else max(triage),
+    }
+
+
 def metrics(rows: list[dict], claim: dict[str, Any],
             versus_rows: Optional[list[dict]] = None) -> dict[str, Optional[float | str]]:
     """`versus_rows` are the rows of the artifact `versus` names, when it names
@@ -232,6 +257,8 @@ def metrics(rows: list[dict], claim: dict[str, Any],
             out["net_lo"], out["net"], out["net_hi"] = v.monthly_usd
         out["breakeven_rate"] = breakeven_rate(ev, a, v.cloud_usd)
         out["breakeven_cloud_usd"] = breakeven_cloud_cost(ev, a)
+        if cloud is not None:
+            out.update(privacy_metrics(ev, a, cloud))
     if theirs is not None:
         out.update(paired(picked, theirs))
     which = claim.get("capability")

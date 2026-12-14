@@ -44,7 +44,7 @@ from backend.orchestrator.agentbench.runner import Attempt, load_attempts  # noq
 from backend.orchestrator.agentbench.stats import task_rate  # noqa: E402
 from backend.orchestrator.audit import claims as audit_claims  # noqa: E402
 from backend.orchestrator.audit.verdict import (  # noqa: E402
-    Assumptions, Billing, attempt_cost, breakeven_rate, decide, materiality, triage_cost,
+    TRIAGE_MINUTES, Assumptions, Billing, attempt_cost, breakeven_rate, decide, materiality, triage_cost,
 )
 from backend.orchestrator.routing.benchmark.verify import load_rows, verify_claims  # noqa: E402
 
@@ -68,7 +68,6 @@ GRID_LO, GRID_HI, GRID_POINTS = 0.10, 30.0, 24
 GRID_ROUND = (0.25, 0.5, 0.75, 1, 2, 5, 10, 20)
 # The calculator's second control: minutes to see a local attempt failed and
 # hand the task over. The claim's own figure is one of them.
-TRIAGE_MINUTES = (1.0, 2.0, 3.0, 5.0, 10.0)
 
 # The settings exhibit: the laptop's model at Ollama's 32k default and at a
 # 131k context, and the 35B model a 64 GB machine holds, on the same commits.
@@ -168,7 +167,30 @@ def _curve(ev, a: Assumptions) -> list[dict]:
     return curve
 
 
-def _verdict_demo(claim: dict, rows: list[dict]) -> dict:
+def _privacy(manifest: Path, root: Path, head: dict) -> dict:
+    """The price of privacy at the headline's local run: for each cloud tier
+    measured on the same slice, local's and the tier's cost per solved task,
+    the cheapest tier by that number, and local minus it, with the ranges the
+    claims carry. Read from each claim's own metrics, so it is the claim's number."""
+    tiers = {}
+    for c in json.loads(manifest.read_text())["claims"]:
+        if (c.get("verdict") or {}).get("cloud") != "versus" or "versus" not in c:
+            continue
+        if (c["artifact"], c["select"]) != (head["artifact"], head["select"]):
+            continue
+        vrows = load_rows(root / c["versus"]["artifact"]) if "artifact" in c["versus"] else None
+        rows = load_rows(root / c["artifact"])
+        m = audit_claims.metrics(rows, c, vrows)
+        tiers[c["versus"]["select"]["arm"]] = {"claim": c["id"], **{
+            k: m[k] for k in m if k.startswith(("local_usd", "cloud_usd_per_solved", "privacy_"))}}
+    priced = {k: v for k, v in tiers.items() if v["cloud_usd_per_solved"] is not None}
+    cheapest = min(priced, key=lambda k: priced[k]["cloud_usd_per_solved"]) if priced else None
+    return {"tiers": tiers, "cheapest": cheapest,
+            "claim": tiers[cheapest]["claim"] if cheapest else None,
+            "triage_minutes": list(TRIAGE_MINUTES)}
+
+
+def _verdict_demo(claim: dict, rows: list[dict], privacy: dict | None = None) -> dict:
     ev = audit_claims.evidence(rows)
     # The claim's own assumptions, so the curve at the claim's price is its verdict.
     # The curve sweeps the cloud price itself, so a claim priced by its cloud arm
@@ -188,7 +210,7 @@ def _verdict_demo(claim: dict, rows: list[dict]) -> dict:
             # What one local attempt costs in electricity, and a failed one in
             # the developer's time, at the claim's assumptions.
             "costs": {"attempt_usd": attempt_cost(ev, a), "triage_usd": triage_cost(a)},
-            "by_triage": by_triage}
+            "by_triage": by_triage, **({"privacy": privacy} if privacy else {})}
 
 
 def _settings(manifest: Path, root: Path) -> dict:
@@ -307,7 +329,9 @@ def build_site(root: Path = ROOT, commit: str | None = None) -> dict:
                    "version": _version(root)},
         "claims": claims,
         "probe": _probe(bench, demo.meta()),
-        "verdict_demo": _verdict_demo(*_headline(manifest, root)),
+        "verdict_demo": _verdict_demo(
+            *_headline(manifest, root),
+            _privacy(manifest, root, _headline(manifest, root)[0])),
         "settings": _settings(manifest, root),
     } | _optional("specimen", _specimen(root / SPECIMEN.relative_to(ROOT), manifest, root))
 

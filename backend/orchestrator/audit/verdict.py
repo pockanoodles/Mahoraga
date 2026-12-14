@@ -43,6 +43,10 @@ from backend.orchestrator.agentbench.stats import Rate, time_bound
 
 from .pricing import Plan
 
+# Minutes to see a local attempt failed and hand the task over: the range the
+# calculator and the price of privacy sweep.
+TRIAGE_MINUTES = (1.0, 2.0, 3.0, 5.0, 10.0)
+
 STAY, SPLIT, SWITCH = "stay", "split", "switch"
 MIN_TASKS = 5  # below this an interval is too wide to decide anything
 MIN_SAVING = 5.0  # $/mo: the smallest saving an API verdict calls a split, however small the bill
@@ -249,14 +253,45 @@ def breakeven_rate(ev: Evidence, a: Assumptions, cloud_per_task: float) -> float
     return (attempt_cost(ev, a) + triage_cost(a)) / den if den > 0 else math.inf
 
 
-def breakeven_cloud_cost(ev: Evidence, a: Assumptions) -> float | None:
-    """The cloud price per task at which local pays at the measured rate:
-    E(p) = 0 solved for the cloud cost. None when local solves nothing, since
-    then no price pays."""
-    p = ev.rate.point
+def local_cost_per_solved(ev: Evidence, a: Assumptions, rate: float | None = None) -> float | None:
+    """What one solved task costs when it runs local first: the attempt's
+    electricity, plus the triage of the share that fail, spread over the share
+    that solve. `rate` overrides the measured rate (for its interval's ends).
+    None when local solves nothing."""
+    p = ev.rate.point if rate is None else rate
     if p <= 0:
         return None
     return (attempt_cost(ev, a) + (1 - p) * triage_cost(a)) / p
+
+
+def breakeven_cloud_cost(ev: Evidence, a: Assumptions) -> float | None:
+    """The cloud price per task at which local pays at the measured rate:
+    E(p) = 0 solved for the cloud cost, which is local's cost per solved task.
+    None when local solves nothing, since then no price pays."""
+    return local_cost_per_solved(ev, a)
+
+
+def cloud_cost_per_solved(cloud: CloudSide) -> float | None:
+    """The cloud's mean cost per task over the share it solves. None when it
+    solves nothing, so it has no price."""
+    if cloud.resolved <= 0:
+        return None
+    return cloud.usd_per_task / (cloud.resolved / cloud.tasks)
+
+
+def cheapest_tier(tiers: dict[str, CloudSide]) -> str | None:
+    """The tier with the lowest cost per solved task, by that number and not
+    by name. Tiers that solve nothing have no price and are skipped."""
+    priced_ = {k: c for k, v in tiers.items() if (c := cloud_cost_per_solved(v)) is not None}
+    return min(priced_, key=priced_.__getitem__) if priced_ else None
+
+
+def price_of_privacy(local: float | None, cloud: float | None) -> float | None:
+    """Local's cost per solved task minus the cloud's. Negative when local is
+    cheaper. None when either side solves nothing."""
+    if local is None or cloud is None:
+        return None
+    return local - cloud
 
 
 def materiality(b: Billing) -> float:

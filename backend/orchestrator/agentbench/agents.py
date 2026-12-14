@@ -175,6 +175,31 @@ def has_sandbox() -> bool:
         or linux_sandbox()
 
 
+_sandbox_applies: bool | None = None
+
+
+def sandbox_applies() -> bool:
+    """Whether `sandboxed()` can actually confine a command here. A sandbox
+    binary can exist and still refuse: macOS won't apply a profile inside
+    another sandbox (ops' builder), and bwrap needs user namespaces. Probed
+    once, by running `true` under the same wrapper the graded tests get."""
+    global _sandbox_applies
+    if _sandbox_applies is None:
+        _sandbox_applies = False
+        if has_sandbox():
+            where = Path(tempfile.mkdtemp(prefix="mh-sbx-"))
+            try:
+                done = subprocess.run(sandboxed([shutil.which("true") or "/usr/bin/true"],
+                                                [where], loopback=[]),
+                                      capture_output=True, timeout=30)
+                _sandbox_applies = done.returncode == 0
+            except (OSError, subprocess.SubprocessError):
+                pass
+            finally:
+                shutil.rmtree(where, ignore_errors=True)
+    return _sandbox_applies
+
+
 def _subpaths(paths: Sequence[Path]) -> str:
     return " ".join('(subpath "{}")'.format(str(Path(p).resolve()).replace('"', '\\"'))
                     for p in paths)

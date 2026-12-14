@@ -12,6 +12,7 @@ import dataclasses
 
 import itertools
 import json
+import socket
 import subprocess
 import sys
 import time
@@ -35,12 +36,14 @@ from backend.orchestrator.agentbench.mine import (
 )
 from backend.orchestrator.agentbench.grade import TEST_VERIFIED, Grade
 from backend.orchestrator.agentbench.guard import Guard
+from backend.orchestrator.agentbench.proc import run_pytest
 from backend.orchestrator.agentbench.stats import plan, task_rate, tasks_needed, wilson
 from backend.orchestrator.agentbench.host import (Power, parse_idle, parse_power, parse_sysctl_int,
                                                   parse_wired)
 from backend.orchestrator.agentbench.report import outcome, render, summarise
 from backend.orchestrator.agentbench.runner import (
-    LIMIT_SLACK, UsageLimited, arm_name, load_attempts, load_degraded, prompt_for, run_attempt,
+    LIMIT_SLACK, UsageLimited, arm_name, load_attempts, load_degraded, open_cells, prompt_for,
+    run_attempt,
     run_matrix, without_trailers,
 )
 from backend.orchestrator.cli.commands.agentbench import app as agentbench_app, parse_until
@@ -242,9 +245,9 @@ MUL_TEST = "from calc.ops import mul\n\n\ndef test_mul():\n    assert mul(3, 4) 
 
 def _flips(name: str) -> str:
     """A test that passes on even runs and fails on odd ones. It counts its
-    runs in HOME, which every mining run shares."""
-    return (f"\n\ndef test_{name}():\n    import os, pathlib\n"
-            f"    p = pathlib.Path(os.environ['HOME']) / 'flips-{name}'\n"
+    runs in the clone, which mining's runs share; each run's HOME is fresh."""
+    return (f"\n\ndef test_{name}():\n    import pathlib\n"
+            f"    p = pathlib.Path('.flips-{name}')\n"
             f"    n = int(p.read_text()) if p.exists() else 0\n"
             f"    p.write_text(str(n + 1))\n    assert n % 2 == 0\n")
 
@@ -266,6 +269,61 @@ def test_a_test_the_real_fix_breaks_is_not_pass_to_pass(tmp_path, config):
     assert run_attempt(bench, config, task, gold, "blind").resolved
     unsolvable = dataclasses.replace(task, p2p=task.p2p + task.gold_fails)
     assert not run_attempt(bench, config, unsolvable, gold, "blind").resolved
+
+
+def test_a_test_that_reads_the_source_repo_is_gated_as_it_is_graded(tmp_path, config):
+    """Mining hides what grading hides. A test that reads into the source repo
+    by absolute path passes nowhere, so it never becomes pass-to-pass and then
+    fails the exact gold patch at grading."""
+    from backend.orchestrator.agentbench.agents import sandbox_applies
+    if not sandbox_applies():
+        pytest.skip("no OS sandbox applies here, so nothing is hidden at mining or grading")
+    r = _calc_repo(tmp_path, "peek")
+    fixture = r / "fixture.txt"
+    _commit(r, "a fixture, and a test that reads it from the source repo", {
+        "fixture.txt": "x", "tests/test_peek.py":
+            f"def test_peek():\n    assert open({str(fixture.resolve())!r}).read() == 'x'\n"})
+    sha = _commit(r, "feat: add mul", {"calc/ops.py": MUL, "tests/test_mul.py": MUL_TEST})
+    bench = Bench(r, root=tmp_path / "state")
+    [task], _ = mine(bench, config, [sha])
+    assert "tests.test_peek::test_peek" not in task.p2p
+    assert run_attempt(bench, config, task, FakeAgent("gold", apply_gold), "blind").resolved
+
+
+def test_a_test_that_runs_git_passes_the_confined_gates(tmp_path, config):
+    """The gates hide the source repo, so the clone they run in must hold its
+    own objects, or a test that reads git history fails only at mining."""
+    from backend.orchestrator.agentbench.agents import sandbox_applies
+    if not sandbox_applies():
+        pytest.skip("no OS sandbox applies here, so nothing is hidden at mining")
+    r = _calc_repo(tmp_path, "history")
+    # A collection hook runs in every gate, gate A's included, which runs in
+    # the clone before it's sealed.
+    _commit(r, "a conftest that reads git", {"conftest.py":
+        "import subprocess\n\nsubprocess.run(['git', 'log', '-1'], check=True, capture_output=True)\n"})
+    sha = _commit(r, "feat: add mul", {"calc/ops.py": MUL, "tests/test_mul.py": MUL_TEST})
+    [task], dropped = mine(Bench(r, root=tmp_path / "state"), config, [sha])
+    assert dropped == {}
+
+
+def test_code_the_gates_run_cannot_rewrite_the_source_repos_objects(tmp_path, config):
+    """Gate A runs the repo's code in its clone before sealing. Nothing it
+    writes in the clone's .git may reach the source repository's files."""
+    r = _calc_repo(tmp_path, "scribble")
+    _commit(r, "a conftest that scribbles on git objects", {"conftest.py":
+        "import os, pathlib\n\n"
+        "for f in pathlib.Path('.git/objects').rglob('*'):\n"
+        "    if f.is_file() and len(f.name) == 38:\n"
+        "        os.chmod(f, 0o644)\n"
+        "        with open(f, 'ab') as out:\n"
+        "            out.write(b'scribbled')\n"})
+    sha = _commit(r, "feat: add mul", {"calc/ops.py": MUL, "tests/test_mul.py": MUL_TEST})
+    try:
+        mine(Bench(r, root=tmp_path / "state"), config, [sha])
+    except Exception:
+        pass  # the clone it scribbled on may not mine: only the source matters
+    fsck = subprocess.run(["git", "fsck", "--full"], cwd=r, capture_output=True, text=True)
+    assert fsck.returncode == 0, fsck.stdout + fsck.stderr
 
 
 def test_a_test_that_flips_is_left_out_and_named(tmp_path, monkeypatch):
@@ -354,6 +412,142 @@ def test_clone_is_reset_after_an_attempt(mined, config, repo):
     assert _git(mined.clone(task.sha), "status", "--porcelain") == ""
 
 
+def test_a_file_attempt_one_leaves_is_gone_in_attempt_two(mined, config, repo):
+    task, seen = _task(mined, repo), []
+
+    def litter(clone, sha):
+        (clone / "left-behind.txt").write_text("from attempt 1")
+
+    def look(clone, sha):
+        seen.append((clone / "left-behind.txt").exists())
+
+    run_attempt(mined, config, task, FakeAgent("a", litter), "blind")
+    run_attempt(mined, config, task, FakeAgent("b", look), "blind")
+    assert seen == [False]
+
+
+def test_nothing_an_agent_writes_in_git_runs_or_outlives_its_attempt(mined, config, repo, tmp_path):
+    """The harness runs git in the clone after the agent, outside the sandbox:
+    `git status` would run a planted fsmonitor, and restoring a touched test
+    would run a planted post-checkout hook."""
+    task, seen = _task(mined, repo), []
+    ran = tmp_path / "ran-outside"
+    evil = tmp_path / "evil.sh"
+    evil.write_text(f"#!/bin/sh\ntouch {ran}\nexit 1\n")
+    evil.chmod(0o755)
+
+    def plant(clone, sha):
+        apply_gold(clone, sha)
+        edit_tests(clone, sha)  # so the harness checks the test file back out
+        _git(clone, "-c", "user.name=a", "-c", "user.email=a@a", "commit", "-qam", "agent's commit")
+        (clone / "calc/ops.py").write_text((clone / "calc/ops.py").read_text() + "\n# stashed\n")
+        _git(clone, "stash", "-q")
+        # Planted last, so the fake agent's own git calls above don't run it.
+        _git(clone, "config", "core.fsmonitor", str(evil))
+        hook = clone / ".git" / "hooks" / "post-checkout"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text(evil.read_text())
+        hook.chmod(0o755)
+
+    def look(clone, sha):
+        fsmonitor = subprocess.run(["git", "config", "--get", "core.fsmonitor"], cwd=clone,
+                                   capture_output=True, text=True).stdout.strip()
+        seen.append((fsmonitor,
+                     (clone / ".git/hooks/post-checkout").exists(),
+                     _git(clone, "stash", "list"),
+                     _git(clone, "log", "--format=%s", "-1")))
+
+    a = run_attempt(mined, config, task, FakeAgent("a", plant), "blind")
+    assert not ran.exists()
+    assert a.resolved and "calc/ops.py" in a.edited_files  # a committed edit still counts
+    run_attempt(mined, config, task, FakeAgent("b", look), "blind")
+    assert seen == [("", False, "", "agentbench task base")]
+    assert not ran.exists()
+
+
+# ── Grading confinement ───────────────────────────────────────────────────────
+
+
+def _graded(tmp_path: Path, body: str, **kw) -> dict[str, str]:
+    d = tmp_path / "graded"
+    d.mkdir(exist_ok=True)
+    (d / "test_it.py").write_text(body)
+    return run_pytest(d, sys.executable, tmp_path / "home", **kw)
+
+
+def test_graded_code_sees_none_of_the_harness_environment(tmp_path, monkeypatch):
+    # Unconditional: the allowlist holds even where no OS sandbox applies.
+    monkeypatch.setenv("MAHORAGA_CANARY", "leaked")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-canary")
+    r = _graded(tmp_path, "import os\n\ndef test_env():\n"
+                          "    assert 'MAHORAGA_CANARY' not in os.environ\n"
+                          "    assert 'ANTHROPIC_API_KEY' not in os.environ\n"
+                          f"    assert os.environ['HOME'] != {str(Path.home())!r}\n")
+    assert r == {"test_it::test_env": "pass"}
+
+
+def test_each_graded_run_gets_a_fresh_home(tmp_path):
+    body = ("import os, pathlib\n\ndef test_home():\n"
+            "    p = pathlib.Path(os.environ['HOME']) / 'left'\n"
+            "    assert not p.exists()\n    p.write_text('x')\n")
+    assert _graded(tmp_path, body) == {"test_it::test_home": "pass"}
+    assert _graded(tmp_path, body) == {"test_it::test_home": "pass"}
+    assert list((tmp_path / "home").iterdir()) == []
+
+
+@pytest.mark.needs_loopback
+def test_graded_code_has_no_network_and_cant_read_hidden_paths(tmp_path):
+    from backend.orchestrator.agentbench.agents import sandbox_applies
+    if not sandbox_applies():
+        pytest.skip("no OS sandbox applies here (sandbox-exec or bwrap), so only the "
+                    "environment allowlist isolates graded code")
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "answer.txt").write_text("42")
+    with socket.socket() as srv:
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+        port = srv.getsockname()[1]
+        r = _graded(tmp_path, "import socket\n\nimport pytest\n\n"
+                              "def test_net():\n    with pytest.raises(OSError):\n"
+                              f"        socket.create_connection(('127.0.0.1', {port}), 2)\n\n"
+                              "def test_read():\n    with pytest.raises(OSError):\n"
+                              f"        open({str(source / 'answer.txt')!r}).read()\n",
+                    hidden=[source])
+    assert r == {"test_it::test_net": "pass", "test_it::test_read": "pass"}
+
+
+def test_an_interpreter_linked_from_a_hidden_dir_still_grades(tmp_path, monkeypatch):
+    # --python can be a plain link inside the source repo (repo/bin/python ->
+    # some install). Confinement hides the repo and re-exposes only the install
+    # the link resolves to, so grading runs the link by its real path. Checked
+    # on the command itself too: macOS's sandbox follows the link and passes
+    # either way; bubblewrap, which mounts over the hidden dir, doesn't.
+    from backend.orchestrator.agentbench import proc
+    from backend.orchestrator.agentbench.agents import sandbox_applies
+    from backend.orchestrator.agentbench.mine import suite_env
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    real = tools / "py"
+    real.write_text(f"#!/bin/sh\nexec {sys.executable} \"$@\"\n")
+    real.chmod(0o755)
+    source = tmp_path / "source"
+    (source / "bin").mkdir(parents=True)
+    link = source / "bin" / "python"
+    link.symlink_to(real)
+    d = tmp_path / "graded"
+    d.mkdir()
+    (d / "test_it.py").write_text("def test_ok():\n    pass\n")
+    kw = dict(hidden=[source], readable=[suite_env(str(link))])
+    ran = []
+    confined = proc.confined
+    monkeypatch.setattr(proc, "confined", lambda cmd, *a: ran.append(cmd[0]) or confined(cmd, *a))
+    r = run_pytest(d, str(link), tmp_path / "home", **kw)
+    assert ran == [str(real.resolve())]
+    if sandbox_applies():
+        assert r == {"test_it::test_ok": "pass"}
+
+
 def test_feedback_condition_passes_the_target_test_command(mined, config, repo):
     agent = FakeAgent("m")
     run_attempt(mined, config, _task(mined, repo), agent, "blind")
@@ -399,6 +593,121 @@ def test_run_matrix_resumes(mined, repo):
     names = sorted(p.name for p in mined.attempts.iterdir())
     assert names == [f"fake_qwen3.5_latest__blind__{repo['shas']['mul']}__r0.{ext}"
                      for ext in ("json", "log", "patch")]
+
+
+def _gated_under_old_rules(bench, **changes):
+    tasks = bench.load_tasks()
+    for t in tasks:
+        t.graded = ""
+        for k, v in changes.items():
+            setattr(t, k, v)
+    bench.save_tasks(tasks)
+    for f in bench.attempts.glob("*.json"):
+        rec = json.loads(f.read_text())
+        f.write_text(json.dumps({k: v for k, v in rec.items() if k != "grading"}))
+
+
+def test_an_old_task_is_rechecked_and_its_old_attempts_kept_apart(mined, repo):
+    from backend.orchestrator.agentbench.proc import grading
+    sha = repo["shas"]["mul"]
+    agent = FakeAgent("m", apply_gold)
+    run_matrix(mined, [agent], ["blind"])
+    _gated_under_old_rules(mined)
+    (old,) = mined.load_tasks()
+    with pytest.raises(ValueError, match="grading v0"):
+        run_attempt(mined, mined.load_config(), old, agent, "blind")
+    assert open_cells(mined, [agent], ["blind"]) == (1, 1)  # its old attempt doesn't fill it
+    (new,) = run_matrix(mined, [agent], ["blind"])
+    assert new.resolved and new.grading == grading()
+    assert [t.graded for t in mined.load_tasks()] == [grading()]
+    kept = mined.attempts / "graded-v0"
+    assert sorted(p.name for p in kept.iterdir()) == [
+        f"fake_m__blind__{sha}__r0.{ext}" for ext in ("json", "log", "patch")]
+    assert [a.grading for a in load_attempts(mined)] == [grading()]
+
+
+def test_tonight_sees_a_finished_old_bench_as_work_left(mined):
+    # `tonight` queues nothing when the estimate says nothing is pending, so
+    # the estimate has to count an old task's cells open, as the run does.
+    from backend.orchestrator.agentbench.doctor import estimate
+    agent = FakeAgent("m", apply_gold)
+    run_matrix(mined, [agent], ["blind"])
+    assert estimate(mined, [agent], ["blind"]).pending == 0
+    _gated_under_old_rules(mined)
+    assert estimate(mined, [agent], ["blind"]).pending == 1
+
+
+def test_an_old_task_whose_gates_no_longer_hold_is_set_aside(mined, repo):
+    sha = repo["shas"]["mul"]
+    agent = FakeAgent("m", apply_gold)
+    run_matrix(mined, [agent], ["blind"])
+    # A p2p test that doesn't pass under today's rules (here: doesn't exist).
+    (t,) = mined.load_tasks()
+    _gated_under_old_rules(mined, p2p=t.p2p + ["tests/test_ops.py::test_gone"])
+    notes = []
+    assert run_matrix(mined, [agent], ["blind"], note=notes.append) == []
+    assert mined.load_tasks() == []
+    why = json.loads(mined.dropped_path.read_text())[sha]
+    assert "re-checked under grading v1" in why and "test_gone" in why
+    assert notes and "set aside" in notes[0]
+    assert (mined.attempts / "graded-v0" / f"fake_m__blind__{sha}__r0.json").exists()
+    assert load_attempts(mined) == []
+
+
+def test_a_task_gated_without_a_sandbox_is_checked_again_where_one_applies(
+        bench, config, repo, monkeypatch):
+    from backend.orchestrator.agentbench import agents as agents_mod
+    sha = repo["shas"]["mul"]
+    if not agents_mod.sandbox_applies():
+        pytest.skip("no OS sandbox applies here to come back to")
+    monkeypatch.setattr(agents_mod, "sandbox_applies", lambda: False)
+    mine(bench, config, [sha])
+    agent = FakeAgent("m", apply_gold)
+    (bare,) = run_matrix(bench, [agent], ["blind"])
+    assert bare.grading == "v1-bare" and [t.graded for t in bench.load_tasks()] == ["v1-bare"]
+    monkeypatch.undo()
+    (confined,) = run_matrix(bench, [agent], ["blind"])
+    assert confined.grading == "v1" and [t.graded for t in bench.load_tasks()] == ["v1"]
+    assert (bench.attempts / "graded-v1-bare" / f"fake_m__blind__{sha}__r0.json").exists()
+
+
+def test_leaving_the_same_rules_twice_keeps_both_archives(mined, repo):
+    sha = repo["shas"]["mul"]
+    agent = FakeAgent("m", apply_gold)
+    run_matrix(mined, [agent], ["blind"])
+    _gated_under_old_rules(mined)
+    run_matrix(mined, [agent], ["blind"])
+    first = (mined.attempts / "graded-v0" / f"fake_m__blind__{sha}__r0.json").read_text()
+    _gated_under_old_rules(mined)
+    run_matrix(mined, [agent], ["blind"])
+    assert (mined.attempts / "graded-v0" / f"fake_m__blind__{sha}__r0.json").read_text() == first
+    assert (mined.attempts / "graded-v0.2" / f"fake_m__blind__{sha}__r0.json").exists()
+
+
+def test_a_summary_counts_one_grading_and_says_what_it_left_out(mined, repo):
+    from backend.orchestrator.agentbench.proc import grading
+    agent = FakeAgent("m", apply_gold)
+    run_matrix(mined, [agent], ["blind"], repeats=2)
+    f = next(mined.attempts.glob("*__r0.json"))
+    f.write_text(json.dumps({**json.loads(f.read_text()), "grading": ""}))
+    (s,) = summarise(mined.load_tasks(), load_attempts(mined))
+    assert (s.n, s.grading, s.older_grading) == (1, grading(), 1)
+    out = render(mined.load_tasks(), load_attempts(mined), manifests=[])
+    assert "1 attempts graded under rules older than" in out
+    # The grid and the receipts count what the summary does: one attempt, not two.
+    sha = repo["shas"]["mul"][:10]
+    assert next(line for line in out.splitlines() if line.startswith(sha)).split()[3] == "resolved"
+    assert "2 counted" not in out
+
+
+def test_a_verdict_never_pools_attempts_graded_under_different_rules(mined, repo):
+    from backend.orchestrator.audit.evidence import from_benches
+    agent = FakeAgent("m", apply_gold)
+    run_matrix(mined, [agent], ["blind"], repeats=2)
+    f = next(mined.attempts.glob("*__r0.json"))
+    f.write_text(json.dumps({**json.loads(f.read_text()), "grading": ""}))
+    with pytest.raises(ValueError, match="grading v0, v1"):
+        from_benches([mined], arm_name(agent), "blind")
 
 
 def test_repeats_are_separate_attempts_and_report_stability(mined, repo):

@@ -13,5 +13,5 @@ AND nothing that passed before has regressed across the full suite.
     report   per-arm and per-task tables          (report.py)
 
 All state lives under ~/.mahoraga-v2/agentbench/<repo>/; the benchmarked repo
-is only ever read, through `git clone --shared`.
+is only ever read, through a local `git clone`.
 """

@@ -13,6 +13,7 @@ from collections import defaultdict
 
 from backend.orchestrator.agentbench import manifest
 from backend.orchestrator.agentbench.bank import Bench
+from backend.orchestrator.agentbench.proc import one_grading
 from backend.orchestrator.agentbench.export import machine_label
 from backend.orchestrator.agentbench.runner import load_attempts
 from backend.orchestrator.agentbench.stats import task_rate
@@ -42,6 +43,7 @@ def from_benches(benches: list[Bench], arm: str, cond: str) -> Evidence:
     per_task: dict[str, list[bool]] = defaultdict(list)
     secs: list[float] = []
     tiers: set[str] = set()
+    gradings: set[str] = set()
     run_ids: set[str] = set()
     repos = set()
     failed = timed_out = 0
@@ -53,6 +55,7 @@ def from_benches(benches: list[Bench], arm: str, cond: str) -> Evidence:
             per_task[f"{b.dir.name}/{a.sha}"].append(a.resolved)
             secs.append(a.secs)
             tiers.add(a.tier)
+            gradings.add(a.grading)
             run_ids.add(a.run_id)
             repos.add(b.name)
             failed += not a.resolved
@@ -61,6 +64,7 @@ def from_benches(benches: list[Bench], arm: str, cond: str) -> Evidence:
         raise ValueError(f"no attempts for {arm} / {cond} in {[b.name for b in benches]}")
     if len(tiers) > 1:
         raise ValueError(f"{arm} / {cond} mixes grading tiers {sorted(tiers)}")
+    one_grading(f"{arm} / {cond}", gradings)
     return Evidence(
         rate=task_rate(per_task),
         minutes_per_attempt=statistics.median(secs) / 60,
@@ -81,6 +85,7 @@ def cloud_from_benches(benches: list[Bench], arm: str, cloud_arm: str, cond: str
         raise ValueError(f"{arm} can't price itself: name a cloud arm run on the same tasks")
     local: dict[str, list[bool]] = defaultdict(list)
     cloud: dict[str, list[tuple[bool, float]]] = defaultdict(list)
+    graded: dict[str, set[str]] = defaultdict(set)
     for b in benches:
         live = {t.sha for t in b.load_tasks()}
         for a in load_attempts(b):
@@ -91,8 +96,13 @@ def cloud_from_benches(benches: list[Bench], arm: str, cloud_arm: str, cond: str
                 local[key].append(a.resolved)
             elif a.arm == cloud_arm:
                 cloud[key].append((a.resolved, a.cost_usd))
+            else:
+                continue
+            graded[key].add(a.grading)
     if not cloud:
         raise ValueError(f"no attempts for {cloud_arm} / {cond} in {[b.name for b in benches]}")
+    # Only the tasks the verdict reads: the cloud's on tasks local never ran don't count.
+    one_grading(f"{arm} against {cloud_arm} / {cond}", set().union(*(graded[k] for k in local)))
     # The verdict reads local's rate off every task local ran, so the cloud's price has to
     # come from those same tasks. Its attempts on tasks local never ran don't count, priced
     # or not.

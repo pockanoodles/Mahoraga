@@ -185,6 +185,33 @@ def test_switch_needs_both_a_high_floor_and_nearly_all_work_deferrable():
     assert decide(strong, a, Billing.api(150)).call == SWITCH
 
 
+def test_a_switch_must_clear_the_break_even_not_just_a_high_floor():
+    strong = ev(38)
+    assert strong.rate.lo >= 0.8
+    a = Assumptions(tasks_per_month=200, deferrable_share=0.95)
+    v = decide(strong, a, Billing.api(2))  # $0.01 a cloud task: local can't pay
+    assert not (v.call == SWITCH and v.confident)
+    assert v.call == STAY
+
+
+def test_an_unpriced_cloud_never_gets_a_switch():
+    a = Assumptions(tasks_per_month=200, deferrable_share=0.95)
+    flat = pricing.plan("claude-max-5x")
+    for billing in (Billing.api(0), Billing.subscription(flat, None)):
+        v = decide(ev(40), a, billing)
+        assert v.call != SWITCH and not v.confident
+        assert "can't be priced" in v.reason
+
+
+def test_headroom_alone_never_becomes_a_switch():
+    # Local strong and nearly all work queueable, on a plan whose tier drop
+    # doesn't pay: the split is for room under the cap and saves nothing.
+    a = Assumptions(tasks_per_month=2000, deferrable_share=0.95)
+    p = pricing.plan("claude-max-5x")
+    v = decide(ev(38), a, Billing.subscription(p, pricing.lower_tier(p)))
+    assert v.call != SWITCH
+
+
 # ── Subscriptions ─────────────────────────────────────────────────────────────
 
 
@@ -321,6 +348,39 @@ def test_a_cloud_attempt_on_a_task_local_never_ran_needs_no_cost(tmp_path):
     _attempts(b, {"s3": [True]}, "claude:m", "blind")
     side = cloud_from_benches([b], "fake:m", "claude:m", "blind")
     assert (side.tasks, side.resolved) == (2, 2)
+
+
+def _regrade(b, sha, grading):
+    for f in b.attempts.glob(f"{sha}_*.json"):
+        f.write_text(json.dumps({**json.loads(f.read_text()), "grading": grading}))
+
+
+def test_cloud_evidence_checks_the_grading_only_on_the_tasks_it_reads(tmp_path):
+    from backend.orchestrator.audit.evidence import cloud_from_benches
+
+    b = _bench(tmp_path, "one", {"s1": [True], "s2": [False], "s3": []}, cond="blind")
+    _attempts(b, {"s1": [True], "s2": [True]}, "claude:m", "blind", cost=0.2)
+    _attempts(b, {"s3": [True]}, "claude:m", "blind", cost=0.2)
+    _regrade(b, "s3", "v1")  # cloud-only, graded under other rules: not read, not checked
+    assert cloud_from_benches([b], "fake:m", "claude:m", "blind").tasks == 2
+    _regrade(b, "s2", "v1")  # read by the verdict: refused
+    with pytest.raises(ValueError, match="grading v0, v1"):
+        cloud_from_benches([b], "fake:m", "claude:m", "blind")
+
+
+def test_exported_rows_never_pool_two_gradings():
+    from backend.orchestrator.audit.claims import evidence, metrics
+
+    rows = [_row("a", True), {**_row("b", False), "grading": "v1"}]
+    with pytest.raises(ValueError, match="grading v0, v1"):
+        evidence(rows)
+    laptop = [{**_row(f"s{i}", True), "grading": "v1"} for i in range(3)]
+    cloud = [{**_row(f"s{i}", True, arm="claude:m", machine="OptiPlex 7070, 15 GB"),
+              "cost_usd": 0.1} for i in range(3)]  # exported before grading was: v0
+    claim = {"select": {"arm": "x:m", "cond": "blind"},
+             "versus": {"select": {"arm": "claude:m", "cond": "blind"}}}
+    with pytest.raises(ValueError, match="grading v0, v1"):
+        metrics(laptop, claim, versus_rows=cloud)
 
 
 def test_a_claim_priced_by_its_versus_slice_uses_the_cloud_cost():

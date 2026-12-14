@@ -61,6 +61,9 @@ class Task:
     # Passed at the base but not with the real fix (failed, skipped or gone):
     # no correct solution keeps them passing, so they aren't p2p.
     gold_fails: list[str] = field(default_factory=list)
+    # The grading rules (`proc.grading()`) its gates last ran under. "" = mined
+    # before the grading sandbox; `mine.bring_current` re-checks it.
+    graded: str = ""
 
     def to_json(self) -> str:
         return json.dumps(asdict(self))

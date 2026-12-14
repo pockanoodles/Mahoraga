@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, Sequence
 
 from .bank import SuiteConfig, Task
 from .proc import CRASH, run_pytest
@@ -60,9 +60,14 @@ class TestGrader:
     tier = TEST_VERIFIED
     __test__ = False  # not a pytest test class, despite the name
 
+    def __init__(self, hidden: Sequence[Path] = (), readable: Sequence[Path] = ()) -> None:
+        # What the graded tests can't read, as for the agent (runner.confinement).
+        self.hidden, self.readable = list(hidden), list(readable)
+
     def grade(self, clone: Path, task: Task, config: SuiteConfig, home: Path) -> Grade:
         def pytest(targets=None):
-            return run_pytest(clone, config.python, home, targets, config.pytest_args)
+            return run_pytest(clone, config.python, home, targets, config.pytest_args,
+                              hidden=self.hidden, readable=self.readable)
 
         targets = pytest(task.test_files)
         f2p_pass = sum(targets.get(t) == "pass" for t in task.f2p)

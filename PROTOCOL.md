@@ -276,16 +276,16 @@ section 7's path is built.
 | Claims recomputed from the ledger in CI | `orch bench verify` | built |
 | Infrastructure failures unscored | `agentbench/runner.py` | built, but a reply the agent can't act on is still retried when nothing was edited; version 1 scores it |
 | The 90-minute budget | each run's `limit_s` | recorded on every line; the runner still accepts other limits |
-| A fresh copy and home per attempt | `agentbench/runner.py`, `agentbench/agents.py` | pending: each task's clone is reset and reused, and aider's and opencode's homes persist |
+| A fresh copy and home per attempt | `agentbench/runner.py`, `agentbench/agents.py` | partly: each attempt starts from the clone's pristine `.git`, reset and cleaned, and the cloud arm and grading get a fresh home, but the clone itself is reused, and aider's and opencode's homes persist |
 | An allowlisted environment and loopback limits for every arm | `agentbench/agents.py` | pending: aider and opencode inherit the environment and, on macOS, any loopback port |
-| Grading in a sandbox | `agentbench/proc.py` | pending: pytest runs outside the sandbox with the harness's environment |
+| Grading in a sandbox | `agentbench/proc.py` | built: the tests that grade an attempt and the gates that mine a task run under the agent's confinement; a task gated under older rules is re-checked before it is graded again, and its old attempts are kept apart |
 | Task versions, kept on rebuild | `agentbench/mine.py` | pending: rebuilding a task deletes its attempts |
 | Revert tasks flagged | `agentbench/mine.py` | pending |
 | Configurations registered, in every attempt's identity, checked before a run | `experiments/configs/`, `agentbench/runner.py` | pending |
 | Batches committed first, and no run outside one | `experiments/batches/`, `agentbench/worker.py` | pending: the worker can mine and run at once |
 | The primary attempt (repeat 0) in claims | `audit/claims.py` | pending: claims refuse a task with more than one attempt |
-| The models that answered, and the refusal | `agentbench/agents.py`, `orch bench verify` | pending (`feat/served-model`) |
-| Every Claude Code model role pinned on the cloud arm | `ClaudeCodeAgent._env` | pending (`feat/served-model`) |
+| The models that answered, and the refusal | `agentbench/agents.py`, `orch bench verify` | built |
+| Every Claude Code model role pinned on the cloud arm | `ClaudeCodeAgent._env` | built |
 | Levels, machines and the protocol version on each row | `audit/capability.py`, the ledger | pending |
 | The crossing check, shared by verify and the site | `audit/` | pending: the 11-08 record called for a guard that was never built |
 | The middle column | `agentbench/agents.py` | pending |

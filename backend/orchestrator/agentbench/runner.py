@@ -30,8 +30,8 @@ from typing import TYPE_CHECKING, Callable, Iterable
 from .agents import DEFAULT_NUM_CTX, Agent, AgentRun, foreign_models
 from .bank import Bench, SuiteConfig, Task, from_record
 from .grade import TEST_VERIFIED, Grader, TestGrader
-from .mine import is_test_path
-from .proc import git
+from .mine import bring_current, confinement, is_test_path, restore_git, suite_env  # noqa: F401 (re-exported)
+from .proc import git, grading, grading_label, suite_python
 
 if TYPE_CHECKING:
     from .guard import Guard, Watch
@@ -82,6 +82,9 @@ class Attempt:
     # Every model that answered, when the agent says; None = it doesn't, or the
     # attempt was recorded before this was kept.
     models: list[str] | None = None
+    # The grading rules (`proc.grading()`) it was graded under; "" = before
+    # the grading sandbox. A verdict never pools two.
+    grading: str = ""
 
     @property
     def no_edit(self) -> bool:
@@ -170,6 +173,9 @@ def _next_degraded_try(bench: Bench, arm: str, cond: str, sha: str, rep: int) ->
 
 
 def _reset(clone: Path, base: str) -> None:
+    """The clone as the task left it: a clean `.git` (`restore_git`), then the
+    tree at `base` with every untracked and ignored file gone."""
+    restore_git(clone, base)
     git("reset", "-q", "--hard", base, cwd=clone)
     git("clean", "-qfdx", "-e", ".aider.tags.cache.*", cwd=clone)
 
@@ -238,48 +244,15 @@ def _degraded(watch: Watch | None, run: AgentRun, edited: bool, arm: str = "") -
     return out + _harness_failures(run, edited)
 
 
-def confinement(bench: Bench, config: SuiteConfig) -> tuple[list[Path], list[Path]]:
-    """(hidden, readable) for an agent. Hidden: the source repo, whose working
-    tree and history hold the answer to every task mined from it, and the
-    bench root, whose other clones sit at later commits and whose attempts
-    hold other arms' patches. Readable again: the test interpreter's
-    environment, wherever it lives. The agent's own clone and HOME are
-    writable, which keeps them readable too.
-
-    Another checkout of the same repo elsewhere on the machine is not hidden;
-    an agent would have to go looking for it."""
-    hidden = [bench.repo.resolve(), bench.dir.parent.resolve()]
-    # Named even where nothing hides it: an agent that hides more (the cloud
-    # arm hides the whole home) still has to run the tests.
-    return hidden, [suite_env(config.python)]
-
-
-def suite_env(python: str) -> Path:
-    """The environment a test interpreter runs in: its venv, the dir holding
-    pyvenv.cfg, else the install it resolves to. Never just two levels up,
-    which for ~/bin/python is the whole home."""
-    p = Path(python)
-    if (p.parent.parent / "pyvenv.cfg").is_file():
-        return p.parent.parent.resolve()
-    real = p.resolve()
-    return real.parent.parent if real.parent.name == "bin" else real.parent
-
-
-def suite_python(python: str) -> str:
-    """The test interpreter as an agent can reach it. A venv's own python stays
-    as named: the whole venv is put back, and resolving it would lose the
-    venv. Any other link (~/bin/python -> /usr/bin/python3) is run by its real
-    path, which survives a sandbox that hides the dir the link sits in."""
-    p = Path(python)
-    return python if (p.parent.parent / "pyvenv.cfg").is_file() else str(p.resolve())
-
-
 def run_attempt(bench: Bench, config: SuiteConfig, task: Task, agent: Agent,
                 cond: str, timeout: float = DEFAULT_TIMEOUT, rep: int = 0,
                 guard: Guard | None = None, grader: Grader | None = None,
                 run_id: str = "") -> Attempt:
     if cond not in CONDITIONS:
         raise ValueError(f"condition must be one of {CONDITIONS}")
+    if task.graded != grading():
+        raise ValueError(f"{task.sha[:12]} was gated under grading {grading_label(task.graded)}, "
+                         f"not {grading()}: bring it current first (run_matrix does)")
     clone = bench.clone(task.sha)
     _reset(clone, task.base)
     test_cmd = ([suite_python(config.python), "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider",
@@ -293,6 +266,8 @@ def run_attempt(bench: Bench, config: SuiteConfig, task: Task, agent: Agent,
             run = agent.attempt(clone, prompt_for(task), test_cmd=test_cmd, timeout=timeout,
                                 hidden=hidden, readable=readable)
 
+    # Before the harness runs git in the clone: nothing the agent wrote in .git runs.
+    restore_git(clone, task.base)
     status = git("status", "--porcelain", "--untracked-files=all", cwd=clone)
     edited = sorted({line[3:].strip().strip('"') for line in status.splitlines()
                      if not _NOT_AN_EDIT.search(line[3:])})
@@ -305,7 +280,7 @@ def run_attempt(bench: Bench, config: SuiteConfig, task: Task, agent: Agent,
         else:
             (clone / f).unlink(missing_ok=True)
 
-    g = (grader or TestGrader()).grade(clone, task, config, bench.home)
+    g = (grader or TestGrader(*confinement(bench, config))).grade(clone, task, config, bench.home)
 
     arm = arm_name(agent)
     attempt = Attempt(
@@ -322,6 +297,7 @@ def run_attempt(bench: Bench, config: SuiteConfig, task: Task, agent: Agent,
         tier=g.tier, run_id=run_id, request_errors=run.request_errors,
         cost_usd=run.cost_usd, limited_until=run.limited_until, limit_window=run.limit_window,
         models=run.models,
+        grading=grading(),
     )
     if attempt.degraded:
         attempt.conditions["at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
@@ -344,7 +320,9 @@ def open_cells(bench: Bench, agents: Iterable[Agent], conds: Iterable[str],
     tasks = [t for t in bench.load_tasks() if not only or t.sha in only]
     cells = [(arm_name(a), c, t.sha, r) for r in range(repeats) for a in agents
              for c in conds for t in tasks]
-    left = sum(not _artifact(bench, arm, c, sha, r, "json").exists() for arm, c, sha, r in cells)
+    stale = {t.sha for t in tasks if t.graded != grading()}  # its attempts will be set apart
+    left = sum(sha in stale or not _artifact(bench, arm, c, sha, r, "json").exists()
+               for arm, c, sha, r in cells)
     return left, len(cells)
 
 
@@ -415,6 +393,7 @@ def run_matrix(bench: Bench, agents: Iterable[Agent], conds: Iterable[str],
     agents = list(agents)
     done: list[Attempt] = []
     streak: dict[str, int] = {}
+    set_aside: set[str] = set()  # failed their re-check under today's grading
     for rep in range(repeats):
         for agent in agents:
             arm = arm_name(agent)
@@ -422,6 +401,15 @@ def run_matrix(bench: Bench, agents: Iterable[Agent], conds: Iterable[str],
                 for task in tasks:
                     if streak.get(arm, 0) >= max_harness_failures:
                         break
+                    if task.sha in set_aside:
+                        continue
+                    if task.graded != grading():
+                        if deadline is not None and time.time() >= deadline:
+                            return done
+                        if why := bring_current(bench, config, task):
+                            set_aside.add(task.sha)
+                            note(f"{task.sha[:12]} set aside: {why}")
+                            continue
                     if _artifact(bench, arm, cond, task.sha, rep, "json").exists():
                         continue
                     attempt = None

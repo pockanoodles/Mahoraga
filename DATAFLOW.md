@@ -51,6 +51,19 @@ run, sends anything out (below).
 - **Agents can't read your credentials.** The folders under your home that hold keys and
   logins (`.ssh`, `.config`, `.claude`, `.codex`, `.aws` and the like) are hidden from
   every agent.
+- **The tests that grade an attempt run sandboxed too.** The code they run may be what
+  the agent wrote, so the grader uses the same sandbox with no network at all, not even
+  localhost. The tests can write only to the attempt's copy and a home folder made fresh
+  for each run and deleted after it. They inherit none of your environment variables
+  besides `PATH` and the locale, so an API key in your shell never reaches them. Mining
+  runs your repository's own tests the same way, so a task is gated exactly as it's
+  graded. Mahoraga's own git commands never run what an agent wrote into its copy's `.git`
+  (a hook, a config entry), because that folder is replaced by a clean one first. This
+  doesn't stop the tests reading system files anyone can read, and it
+  doesn't defend against an escape from the kernel or the sandbox itself (`sandbox-exec`
+  is deprecated by Apple, though it still works). Where no sandbox can apply (no
+  `sandbox-exec` or `bwrap`, or Mahoraga itself running inside another sandbox) the
+  tests run without one, and the environment allowlist and fresh home are all that's left.
 - **Without a sandbox, nothing runs unless you force it.** On a Linux machine without
   bubblewrap the isolation check fails, so `tonight` queues nothing, a queued job fails,
   and `run` stops unless you pass `--force`. A forced local agent still gets its own home

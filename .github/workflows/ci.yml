@@ -48,7 +48,8 @@ jobs:
         run: pytest -m "not slow" -q
 
   lint:
-    # Non-blocking for now: it reports, and fails nothing, until the findings
+    # Non-blocking for now: it reports, and fails nothing (not even its own check,
+    # so a PR doesn't wear a red cross for findings it didn't add), until the findings
     # already in the tree are worked down. ruff reads the whole repo, mypy the
     # study's modules (the audit and its agentbench). mypy runs without the
     # project's dependencies installed, so imports of them are untyped and its
@@ -65,10 +66,11 @@ jobs:
           python-version: "3.12"
 
       - name: ruff
+        continue-on-error: true
         run: pipx run ruff==0.14.0 check --output-format=github .
 
       - name: mypy (study modules)
-        if: always()
+        continue-on-error: true
         run: >
           pipx run mypy==1.18.2 --ignore-missing-imports --follow-imports=silent
           backend/orchestrator/agentbench backend/orchestrator/audit

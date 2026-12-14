@@ -218,7 +218,7 @@ The command you run is `mahoraga`.
 | uv | `uv tool install mahoraga-audit` | available (2.1.0) |
 | pipx | `pipx install mahoraga-audit` | available (2.1.0) |
 | pip, in a virtualenv | `pip install mahoraga-audit` | available (2.1.0) |
-| Homebrew | `brew install pockanoodles/tap/mahoraga` | after the first release |
+| Homebrew | `brew install pockanoodles/tap/mahoraga` | available (2.1.0) |
 | Docker | `docker run --rm -p 127.0.0.1:8000:8000 ghcr.io/pockanoodles/mahoraga` | available (2.1.0) |
 | From source | `uv tool install git+https://github.com/pockanoodles/Mahoraga` | CLI and API, no prebuilt app |
 

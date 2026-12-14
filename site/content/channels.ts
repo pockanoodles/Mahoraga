@@ -25,7 +25,7 @@ export const CHANNELS: Channel[] = [
   { id: "uv", name: "uv", platforms: { en: "macOS, Linux", ja: "macOS、Linux" }, cmd: `uv tool install ${PYPI}`, live: true, launch: true },
   { id: "pipx", name: "pipx", platforms: { en: "macOS, Linux", ja: "macOS、Linux" }, cmd: `pipx install ${PYPI}`, live: true, launch: true },
   { id: "pip", name: "pip", platforms: { en: "Python 3.12 or newer", ja: "Python 3.12 以降" }, cmd: `pip install ${PYPI}`, live: true, launch: true },
-  { id: "brew", name: "Homebrew", platforms: { en: "macOS, Linux", ja: "macOS、Linux" }, cmd: `brew install ${TAP}/mahoraga`, live: false, launch: false },
+  { id: "brew", name: "Homebrew", platforms: { en: "macOS, Linux", ja: "macOS、Linux" }, cmd: `brew install ${TAP}/mahoraga`, live: true, launch: false },
   {
     id: "docker",
     name: "Docker",

@@ -2,7 +2,7 @@
 
 A release is one tag. The one-time setup below is done by hand in the PyPI and
 GitHub web pages; after that, `git push origin vX.Y.Z` runs
-`.github/workflows/release.yml`, which builds the UI and the packages,
+`.github/workflows/release.yml`, which builds the packages,
 smoke-tests the wheel in a clean virtualenv, and publishes PyPI, a GitHub
 Release and a multi-arch image on `ghcr.io`. The Homebrew tap is updated by hand
 afterwards ([homebrew/README.md](homebrew/README.md)).
@@ -11,14 +11,11 @@ afterwards ([homebrew/README.md](homebrew/README.md)).
 
 | Channel | Command | Gets |
 | --- | --- | --- |
-| PyPI (uv, pipx, pip) | `uv tool install <pypi-name>` | the wheel: engine, CLI, the built app, the demo |
+| PyPI (uv, pipx, pip) | `uv tool install <pypi-name>` | the wheel: the CLI, the audit, the demo |
 | Homebrew | `brew install pockanoodles/tap/mahoraga` | the release sdist, same contents as the wheel |
 | Docker | `docker run --rm -p 127.0.0.1:8000:8000 ghcr.io/pockanoodles/mahoraga` | the engine and the app; Ollama is reached on the host |
-| Git | `uv tool install git+https://github.com/pockanoodles/Mahoraga` | the engine and CLI built from source, **without the app** |
+| Git | `uv tool install git+https://github.com/pockanoodles/Mahoraga` | the CLI built from source |
 
-The app is built from `frontend/`, not committed, so only the wheel, sdist and
-image carry it. A git install serves the API and says "no UI built in" at `/`;
-`mahoraga serve --headless` and every `mahoraga audit` command work the same.
 Pin a release with `...Mahoraga@v2.1.0`.
 
 ## Before the first tag
@@ -45,7 +42,7 @@ Pin a release with `...Mahoraga@v2.1.0`.
 
 ## Cut the release
 
-1. `backend/orchestrator/__version__.py` holds the version on `main`.
+1. `mahoraga/__version__.py` holds the version on `main`.
 2. `git tag v2.1.0 && git push origin v2.1.0`. The workflow refuses a tag that
    differs from that file. PyPI never accepts a version twice, so a bad release
    is yanked and fixed in the next one (`2.1.1`).
@@ -74,9 +71,6 @@ Pin a release with `...Mahoraga@v2.1.0`.
 ## Checking a build by hand
 
 ```bash
-bash scripts/build_ui.sh                  # the app into backend/orchestrator/service/ui
 python -m build                           # sdist and wheel in dist/
-python scripts/smoke_wheel.py dist/*.whl  # clean venv: commands, app, demo, server
+python scripts/smoke_wheel.py dist/*.whl  # clean venv: commands, demo
 ```
-
-`scripts/build_ui.sh` has to run first, or the wheel has no app in it.

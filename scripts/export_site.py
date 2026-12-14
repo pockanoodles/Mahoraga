@@ -7,13 +7,13 @@ kaitosoeno.com/mahoraga renders only what is in this file, so no number in it is
 typed or rounded here. Each comes out of the engine's own code:
 
     claims        experiments/claims.json, re-verified against its artifacts first
-                  (the check `orch bench verify` runs), so a number that drifted
+                  (the check `mahoraga bench verify` runs), so a number that drifted
                   from its data is never exported
     probe         the demo bench (the agent-edit probe) through
                   agentbench.report.summarise and .outcome, with every rate (the
                   replay's running rates too) from agentbench.stats.task_rate
     verdict_demo  the slice of the claim HEADLINE names, read by audit.claims
-                  .select and .evidence (what `orch bench verify` reads for that
+                  .select and .evidence (what `mahoraga bench verify` reads for that
                   claim), then audit.verdict.decide, .breakeven_rate and
                   .materiality at each cloud price on a grid, once for each
                   triage time the calculator offers
@@ -38,15 +38,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # the checkout this script sits in, not an installed copy
 
-from backend.orchestrator import demo  # noqa: E402
-from backend.orchestrator.agentbench.report import outcome, summarise  # noqa: E402
-from backend.orchestrator.agentbench.runner import Attempt, load_attempts  # noqa: E402
-from backend.orchestrator.agentbench.stats import task_rate  # noqa: E402
-from backend.orchestrator.audit import claims as audit_claims  # noqa: E402
-from backend.orchestrator.audit.verdict import (  # noqa: E402
+from mahoraga import demo  # noqa: E402
+from mahoraga.agentbench.report import outcome, summarise  # noqa: E402
+from mahoraga.agentbench.runner import Attempt, load_attempts  # noqa: E402
+from mahoraga.agentbench.stats import task_rate  # noqa: E402
+from mahoraga.audit import claims as audit_claims  # noqa: E402
+from mahoraga.audit.verdict import (  # noqa: E402
     TRIAGE_MINUTES, Assumptions, Billing, attempt_cost, breakeven_rate, decide, materiality, triage_cost,
 )
-from backend.orchestrator.routing.benchmark.verify import load_rows, verify_claims  # noqa: E402
+from mahoraga.verify import load_rows, verify_claims  # noqa: E402
 
 SCHEMA = 1
 REPO = "pockanoodles/Mahoraga"
@@ -93,7 +93,7 @@ def _claims(path: Path, root: Path) -> list[dict]:
     failed = [r.claim_id for r in verify_claims(path, root) if not r.ok]
     if failed:
         raise ExportError(f"claims their artifacts no longer back: {', '.join(failed)} "
-                          "(run `orch bench verify`)")
+                          "(run `mahoraga bench verify`)")
     return [{k: c[k] for k in CLAIM_FIELDS} for c in json.loads(path.read_text())["claims"]]
 
 
@@ -314,7 +314,7 @@ def _version(root: Path) -> str:
     """The release number from the one file that holds it (pyproject.toml reads
     it dynamically), so the export can't name a version the package doesn't."""
     ns: dict = {}
-    exec((root / "backend" / "orchestrator" / "__version__.py").read_text(), ns)
+    exec((root / "mahoraga" / "__version__.py").read_text(), ns)
     return ns["__version__"]
 
 

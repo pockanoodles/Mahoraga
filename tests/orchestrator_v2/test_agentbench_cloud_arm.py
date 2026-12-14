@@ -13,12 +13,12 @@ from pathlib import Path
 
 import pytest
 
-from backend.orchestrator.agentbench import agents, egress, manifest
-from backend.orchestrator.agentbench.agents import (
+from mahoraga.agentbench import agents, egress, manifest
+from mahoraga.agentbench.agents import (
     BRIDGE, ClaudeCodeAgent, base_python, bwrap_args, has_sandbox, parse_arm, parse_claude_events,
     sandbox_profile, sandboxed,
 )
-from backend.orchestrator.agentbench.runner import arm_name
+from mahoraga.agentbench.runner import arm_name
 
 
 # ── helpers ───────────────────────────────────────────────────────────────────
@@ -415,7 +415,7 @@ def test_nothing_put_back_sits_above_what_is_hidden(tmp_path, monkeypatch):
 
 
 def test_a_test_interpreter_s_env_is_its_venv_or_its_install(tmp_path, monkeypatch):
-    from backend.orchestrator.agentbench.runner import suite_env
+    from mahoraga.agentbench.runner import suite_env
     venv = tmp_path / "proj" / ".venv"
     (venv / "bin").mkdir(parents=True)
     (venv / "pyvenv.cfg").write_text("home = /usr/bin\n")
@@ -428,7 +428,7 @@ def test_a_test_interpreter_s_env_is_its_venv_or_its_install(tmp_path, monkeypat
     env = suite_env(str(bare))
     assert env != tmp_path / "home" and Path(sys.executable).resolve().is_relative_to(env)
     # What the feedback command runs: the venv's python as named, a bare link by its target.
-    from backend.orchestrator.agentbench.runner import suite_python
+    from mahoraga.agentbench.runner import suite_python
     assert suite_python(str(venv / "bin" / "python")) == str(venv / "bin" / "python")
     assert suite_python(str(bare)) == str(Path(sys.executable).resolve())
     # A bare name is found on PATH, as running it would, not in the working dir.
@@ -742,14 +742,14 @@ def test_the_models_that_answered_come_from_every_assistant_event_and_the_result
 
 
 def test_an_agent_that_does_not_say_leaves_the_models_unknown():
-    from backend.orchestrator.agentbench.agents import AgentRun
+    from mahoraga.agentbench.agents import AgentRun
 
     assert AgentRun(log="", secs=0, timed_out=False).models is None
 
 
 def test_a_cloud_attempt_another_model_answered_is_degraded_not_scored():
-    from backend.orchestrator.agentbench.agents import AgentRun, foreign_models
-    from backend.orchestrator.agentbench.runner import WRONG_MODEL, _degraded
+    from mahoraga.agentbench.agents import AgentRun, foreign_models
+    from mahoraga.agentbench.runner import WRONG_MODEL, _degraded
 
     arm = "claude:claude-opus-5-5"
     swapped = AgentRun(log="", secs=0, timed_out=False, models=["claude-haiku-5", "claude-opus-5-5"])

@@ -12,12 +12,12 @@ fi
 .venv/bin/pip install -r requirements.txt -q
 .venv/bin/pip install -e . -q
 
-# Make pytest / orch / python available without activating the venv.
+# Make pytest / mahoraga / python available without activating the venv.
 mkdir -p "$HOME/.local/bin"
 ln -sfn "$(pwd)/.venv/bin/python" "$HOME/.local/bin/python"
 ln -sfn "$(pwd)/.venv/bin/python3" "$HOME/.local/bin/python3"
 ln -sfn "$(pwd)/.venv/bin/pytest" "$HOME/.local/bin/pytest"
-ln -sfn "$(pwd)/.venv/bin/orch" "$HOME/.local/bin/orch"
+ln -sfn "$(pwd)/.venv/bin/mahoraga" "$HOME/.local/bin/mahoraga"
 
 case ":${PATH}:" in
   *:"$HOME/.local/bin":*) ;;

@@ -161,7 +161,7 @@ a local success saves. At that price local would have to resolve 95% of the task
 on to break even, so the verdict is a confident stay, since splitting would cost about $77
 a month more than it saves.
 
-The rules below are the ones in `backend/orchestrator/audit/verdict.py`. They run on the
+The rules below are the ones in `mahoraga/audit/verdict.py`. They run on the
 task-weighted rate and its Wilson interval, which uses the number of tasks and not the number of attempts, because repeats
 of one task are not independent draws. A queued task is one that can wait for an overnight
 run, and by default 25% of your cloud tasks count as queueable. Each failed local attempt
@@ -282,8 +282,7 @@ the terminal. They're saved in `usage.json` next to your benches and never leave
 machine. When the job ends, `morning.txt` in the bench directory holds the report and the
 verdict, and on macOS a notification gives the resolved count and the call. Each step also has its
 own command (`mine`, `doctor`, `queue add`, `service install`) for when you want to run
-it by hand. `orch` still works as an alias for `mahoraga`, and `orch agentbench` for
-`mahoraga audit`.
+it by hand. `mahoraga agentbench` still works as an alias for `mahoraga audit`.
 
 To work on Mahoraga itself:
 
@@ -302,7 +301,6 @@ only when you pass `--allow-cloud` for that run, and the queue refuses cloud arm
 nothing unattended sends code. When it does run, Claude Code reads the task's copy of the
 repository and its traffic goes through a proxy that allows only api.anthropic.com and
 logs every connection. [`DATAFLOW.md`](DATAFLOW.md) lists every place data can go,
-including the app's router,
 and the privacy policy is at
 [kaitosoeno.com/mahoraga/privacy](https://kaitosoeno.com/mahoraga/privacy/).
 
@@ -315,12 +313,10 @@ and the privacy policy is at
 - [Getting started](docs/getting-started.md)
 - [Configuration](docs/configuration.md)
 - [CLI reference](docs/cli-reference.md)
-- [Design specifications](docs/specs/)
 - [Current research state](brain/state/current_state.md)
 
-Mahoraga also has a local app, an HTTP API, an MCP server and a router between local and
-cloud models. They came before the study and no number on the map depends on them, so they
-are documented on their own in [`docs/app.md`](docs/app.md).
+The local app, the HTTP API, the MCP server and the router between local and cloud models
+live in [pockanoodles/mahoraga-router](https://github.com/pockanoodles/mahoraga-router).
 
 ## Development
 

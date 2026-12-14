@@ -1,4 +1,4 @@
-# Cloud agent base image for Mahoraga (Python 3.12 + build tools for hnswlib).
+# Cloud agent base image for Mahoraga (Python 3.12 + build tools).
 # Do not COPY the project here — Cursor checks out the repo separately.
 FROM python:3.12-slim-bookworm
 

@@ -62,7 +62,7 @@ A commit is kept only when every gate passes:
 
 With `--gate-runs K`, gate B and the gold check run K times. A target whose result changes
 with the fix applied drops the task, and a test whose result changes between runs is left
-out of the baseline. (`backend/orchestrator/agentbench/mine.py`)
+out of the baseline. (`mahoraga/agentbench/mine.py`)
 
 ### 2.2 Task identity
 
@@ -225,8 +225,8 @@ A row is printed as caught up or ahead only when every condition holds:
 8. **Its levels.** It is printed for each level that reads caught up or ahead on its own,
    and only those, so a crossing on small fixes can't read as one on all of coding.
 
-One check in `backend/orchestrator/audit/` decides whether a standing may be printed as a
-crossing, with "unconfirmed" as its own state apart from the number. `orch bench verify`
+One check in `mahoraga/audit/` decides whether a standing may be printed as a
+crossing, with "unconfirmed" as its own state apart from the number. `mahoraga bench verify`
 and the site's export both call it, and the site builds only from verified output.
 
 ## 8. The price column
@@ -248,7 +248,7 @@ arm spent on the same task. (`audit/verdict.py`)
   answered, the run, the machine, the model digest, the harness commit and the protocol
   version.
 - **Claims.** Every number the README, the report and the site print is a claim in
-  `experiments/claims.json`, recomputed from the ledger by `orch bench verify`, which CI
+  `experiments/claims.json`, recomputed from the ledger by `mahoraga bench verify`, which CI
   runs.
 - **Degraded attempts** are kept but never counted.
 
@@ -273,7 +273,7 @@ section 7's path is built.
 | The gates, the gold check and the baseline | `agentbench/mine.py` | built |
 | Sealing | `mine.py:seal` and `leaks` | built |
 | The paired interval, the margin and the standings | `agentbench/stats.py`, `audit/capability.py` | built |
-| Claims recomputed from the ledger in CI | `orch bench verify` | built |
+| Claims recomputed from the ledger in CI | `mahoraga bench verify` | built |
 | Infrastructure failures unscored | `agentbench/runner.py` | built, but a reply the agent can't act on is still retried when nothing was edited; version 1 scores it |
 | The 90-minute budget | each run's `limit_s` | recorded on every line; the runner still accepts other limits |
 | A fresh copy and home per attempt | `agentbench/runner.py`, `agentbench/agents.py` | partly: each attempt starts from the clone's pristine `.git`, reset and cleaned, and the cloud arm and grading get a fresh home, but the clone itself is reused, and aider's and opencode's homes persist |
@@ -284,7 +284,7 @@ section 7's path is built.
 | Configurations registered, in every attempt's identity, checked before a run | `experiments/configs/`, `agentbench/runner.py` | pending |
 | Batches committed first, and no run outside one | `experiments/batches/`, `agentbench/worker.py` | pending: the worker can mine and run at once |
 | The primary attempt (repeat 0) in claims | `audit/claims.py` | pending: claims refuse a task with more than one attempt |
-| The models that answered, and the refusal | `agentbench/agents.py`, `orch bench verify` | built |
+| The models that answered, and the refusal | `agentbench/agents.py`, `mahoraga bench verify` | built |
 | Every Claude Code model role pinned on the cloud arm | `ClaudeCodeAgent._env` | built |
 | Levels, machines and the protocol version on each row | `audit/capability.py`, the ledger | pending |
 | The crossing check, shared by verify and the site | `audit/` | pending: the 11-08 record called for a guard that was never built |

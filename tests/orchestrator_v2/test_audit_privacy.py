@@ -1,6 +1,6 @@
 """The price of privacy: local's cost per solved task minus the cheapest cloud tier's."""
-from backend.orchestrator.agentbench.stats import task_rate
-from backend.orchestrator.audit.verdict import (
+from mahoraga.agentbench.stats import task_rate
+from mahoraga.audit.verdict import (
     Assumptions, CloudSide, Evidence, breakeven_cloud_cost, cheapest_tier, cloud_cost_per_solved,
     local_cost_per_solved, price_of_privacy,
 )

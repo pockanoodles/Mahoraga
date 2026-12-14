@@ -1,4 +1,4 @@
-"""Tests for the launchd daemon's environment surface (cli.commands.service).
+"""Tests for a launchd job's environment surface (mahoraga.cli.service).
 
 A launchd job inherits nothing: no user variables, and a PATH of
 /usr/bin:/bin:/usr/sbin:/sbin. Before this block existed, running Mahoraga as a
@@ -16,7 +16,10 @@ from pathlib import Path
 
 import pytest
 
-from backend.orchestrator.cli.commands import service
+from mahoraga.cli import service
+
+# A job to install: the study's queue worker, as `mahoraga audit service` builds it.
+WORKER = service.Job("com.mahoraga.audit-worker", ("agentbench", "worker"), Path("/tmp/worker.log"))
 
 
 @pytest.fixture(autouse=True)
@@ -148,12 +151,12 @@ def test_without_a_gui_login_the_job_loads_in_the_background_domain(monkeypatch,
 
     monkeypatch.setattr(service, "_SERVICE_ENV_FILE", tmp_path / "absent.env")
     monkeypatch.setattr(service, "_domain", lambda: "user/502")
-    parsed = plistlib.loads(service.render_plist(service.DAEMON).encode())
+    parsed = plistlib.loads(service.render_plist(WORKER).encode())
     assert parsed["LimitLoadToSessionType"] == "Background"
     calls = []
     monkeypatch.setattr(service, "_launchctl", lambda *a: calls.append(a) or
                         type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})())
-    assert service._load_job(service.DAEMON) == (True, "")
+    assert service._load_job(WORKER) == (True, "")
     assert calls[1][:2] == ("bootstrap", "user/502")
 
 
@@ -177,7 +180,7 @@ def test_load_job_reports_failure_when_not_listed(monkeypatch):
     monkeypatch.setattr(service, "_domain", lambda: "gui/501")
     monkeypatch.setattr(service, "_is_loaded", lambda job=None: False)
 
-    loaded, detail = service._load_job()
+    loaded, detail = service._load_job(WORKER)
     assert loaded is False
     assert "Input/output error" in detail
 
@@ -198,10 +201,10 @@ def test_load_job_clears_the_disabled_flag_first(monkeypatch):
     monkeypatch.setattr(service, "_domain", lambda: "gui/501")
     monkeypatch.setattr(service, "_is_loaded", lambda job=None: True)
 
-    loaded, _detail = service._load_job()
+    loaded, _detail = service._load_job(WORKER)
     assert loaded is True
     assert calls[0][0] == "enable", f"enable must precede load, got {calls}"
-    assert service._LABEL in calls[0][1]
+    assert WORKER.label in calls[0][1]
     assert calls[1][0] == "load"
 
 
@@ -215,7 +218,7 @@ def test_a_failed_bootstrap_is_a_failure_even_while_the_old_job_is_listed(monkey
     monkeypatch.setattr(service, "_launchctl", _fake_launchctl)
     monkeypatch.setattr(service, "_domain", lambda: "user/502")
     monkeypatch.setattr(service, "_is_loaded", lambda job=None: True)
-    assert service._load_job() == (False, "Bootstrap failed: 5")
+    assert service._load_job(WORKER) == (False, "Bootstrap failed: 5")
 
 
 def test_install_waits_for_the_old_job_to_exit_before_loading(monkeypatch, tmp_path):
@@ -231,10 +234,10 @@ def test_install_waits_for_the_old_job_to_exit_before_loading(monkeypatch, tmp_p
     monkeypatch.setattr(service, "_unload", lambda job: events.append("bootout"))
     monkeypatch.setattr(service, "_load_job", lambda job: events.append("bootstrap") or (True, ""))
     monkeypatch.setattr(service.time, "sleep", lambda s: events.append("wait"))
-    service.install_job(job)
+    service.install_job(job, "mahoraga audit service")
     assert events == ["bootout", "wait", "wait", "bootstrap"]
 
     monkeypatch.setattr(service, "_is_loaded", lambda job=None: True)  # never goes
     monkeypatch.setattr(service, "_wait_unloaded", lambda job: False)
     with pytest.raises(typer.Exit):
-        service.install_job(job)
+        service.install_job(job, "mahoraga audit service")

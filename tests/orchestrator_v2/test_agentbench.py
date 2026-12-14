@@ -23,30 +23,30 @@ import httpx
 import pytest
 from typer.testing import CliRunner
 
-from backend.orchestrator.agentbench import manifest, session
-from backend.orchestrator.agentbench import runner as runner_mod
-from backend.orchestrator.agentbench.agents import (
+from mahoraga.agentbench import manifest, session
+from mahoraga.agentbench import runner as runner_mod
+from mahoraga.agentbench.agents import (
     AgentRun, AiderAgent, OpenCodeAgent, _launch, aider_crash, aider_request_errors,
     aider_tool_calls, parse_arm,
     parse_opencode_events,
 )
-from backend.orchestrator.agentbench.bank import Bench, SuiteConfig
-from backend.orchestrator.agentbench.mine import (
+from mahoraga.agentbench.bank import Bench, SuiteConfig
+from mahoraga.agentbench.mine import (
     find_candidates, is_test_module, is_test_path, layout_pytest_args, leaks, mine, reseal,
 )
-from backend.orchestrator.agentbench.grade import TEST_VERIFIED, Grade
-from backend.orchestrator.agentbench.guard import Guard
-from backend.orchestrator.agentbench.proc import run_pytest
-from backend.orchestrator.agentbench.stats import plan, task_rate, tasks_needed, wilson
-from backend.orchestrator.agentbench.host import (Power, parse_idle, parse_power, parse_sysctl_int,
+from mahoraga.agentbench.grade import TEST_VERIFIED, Grade
+from mahoraga.agentbench.guard import Guard
+from mahoraga.agentbench.proc import run_pytest
+from mahoraga.agentbench.stats import plan, task_rate, tasks_needed, wilson
+from mahoraga.agentbench.host import (Power, parse_idle, parse_power, parse_sysctl_int,
                                                   parse_wired)
-from backend.orchestrator.agentbench.report import outcome, render, summarise
-from backend.orchestrator.agentbench.runner import (
+from mahoraga.agentbench.report import outcome, render, summarise
+from mahoraga.agentbench.runner import (
     LIMIT_SLACK, UsageLimited, arm_name, load_attempts, load_degraded, open_cells, prompt_for,
     run_attempt,
     run_matrix, without_trailers,
 )
-from backend.orchestrator.cli.commands.agentbench import app as agentbench_app, parse_until
+from mahoraga.cli.agentbench import app as agentbench_app, parse_until
 
 
 # ── A repo with history ───────────────────────────────────────────────────────
@@ -275,7 +275,7 @@ def test_a_test_that_reads_the_source_repo_is_gated_as_it_is_graded(tmp_path, co
     """Mining hides what grading hides. A test that reads into the source repo
     by absolute path passes nowhere, so it never becomes pass-to-pass and then
     fails the exact gold patch at grading."""
-    from backend.orchestrator.agentbench.agents import sandbox_applies
+    from mahoraga.agentbench.agents import sandbox_applies
     if not sandbox_applies():
         pytest.skip("no OS sandbox applies here, so nothing is hidden at mining or grading")
     r = _calc_repo(tmp_path, "peek")
@@ -293,7 +293,7 @@ def test_a_test_that_reads_the_source_repo_is_gated_as_it_is_graded(tmp_path, co
 def test_a_test_that_runs_git_passes_the_confined_gates(tmp_path, config):
     """The gates hide the source repo, so the clone they run in must hold its
     own objects, or a test that reads git history fails only at mining."""
-    from backend.orchestrator.agentbench.agents import sandbox_applies
+    from mahoraga.agentbench.agents import sandbox_applies
     if not sandbox_applies():
         pytest.skip("no OS sandbox applies here, so nothing is hidden at mining")
     r = _calc_repo(tmp_path, "history")
@@ -497,7 +497,7 @@ def test_each_graded_run_gets_a_fresh_home(tmp_path):
 
 @pytest.mark.needs_loopback
 def test_graded_code_has_no_network_and_cant_read_hidden_paths(tmp_path):
-    from backend.orchestrator.agentbench.agents import sandbox_applies
+    from mahoraga.agentbench.agents import sandbox_applies
     if not sandbox_applies():
         pytest.skip("no OS sandbox applies here (sandbox-exec or bwrap), so only the "
                     "environment allowlist isolates graded code")
@@ -523,9 +523,9 @@ def test_an_interpreter_linked_from_a_hidden_dir_still_grades(tmp_path, monkeypa
     # the link resolves to, so grading runs the link by its real path. Checked
     # on the command itself too: macOS's sandbox follows the link and passes
     # either way; bubblewrap, which mounts over the hidden dir, doesn't.
-    from backend.orchestrator.agentbench import proc
-    from backend.orchestrator.agentbench.agents import sandbox_applies
-    from backend.orchestrator.agentbench.mine import suite_env
+    from mahoraga.agentbench import proc
+    from mahoraga.agentbench.agents import sandbox_applies
+    from mahoraga.agentbench.mine import suite_env
     tools = tmp_path / "tools"
     tools.mkdir()
     real = tools / "py"
@@ -608,7 +608,7 @@ def _gated_under_old_rules(bench, **changes):
 
 
 def test_an_old_task_is_rechecked_and_its_old_attempts_kept_apart(mined, repo):
-    from backend.orchestrator.agentbench.proc import grading
+    from mahoraga.agentbench.proc import grading
     sha = repo["shas"]["mul"]
     agent = FakeAgent("m", apply_gold)
     run_matrix(mined, [agent], ["blind"])
@@ -629,7 +629,7 @@ def test_an_old_task_is_rechecked_and_its_old_attempts_kept_apart(mined, repo):
 def test_tonight_sees_a_finished_old_bench_as_work_left(mined):
     # `tonight` queues nothing when the estimate says nothing is pending, so
     # the estimate has to count an old task's cells open, as the run does.
-    from backend.orchestrator.agentbench.doctor import estimate
+    from mahoraga.agentbench.doctor import estimate
     agent = FakeAgent("m", apply_gold)
     run_matrix(mined, [agent], ["blind"])
     assert estimate(mined, [agent], ["blind"]).pending == 0
@@ -656,7 +656,7 @@ def test_an_old_task_whose_gates_no_longer_hold_is_set_aside(mined, repo):
 
 def test_a_task_gated_without_a_sandbox_is_checked_again_where_one_applies(
         bench, config, repo, monkeypatch):
-    from backend.orchestrator.agentbench import agents as agents_mod
+    from mahoraga.agentbench import agents as agents_mod
     sha = repo["shas"]["mul"]
     if not agents_mod.sandbox_applies():
         pytest.skip("no OS sandbox applies here to come back to")
@@ -685,7 +685,7 @@ def test_leaving_the_same_rules_twice_keeps_both_archives(mined, repo):
 
 
 def test_a_summary_counts_one_grading_and_says_what_it_left_out(mined, repo):
-    from backend.orchestrator.agentbench.proc import grading
+    from mahoraga.agentbench.proc import grading
     agent = FakeAgent("m", apply_gold)
     run_matrix(mined, [agent], ["blind"], repeats=2)
     f = next(mined.attempts.glob("*__r0.json"))
@@ -701,7 +701,7 @@ def test_a_summary_counts_one_grading_and_says_what_it_left_out(mined, repo):
 
 
 def test_a_verdict_never_pools_attempts_graded_under_different_rules(mined, repo):
-    from backend.orchestrator.audit.evidence import from_benches
+    from mahoraga.audit.evidence import from_benches
     agent = FakeAgent("m", apply_gold)
     run_matrix(mined, [agent], ["blind"], repeats=2)
     f = next(mined.attempts.glob("*__r0.json"))
@@ -851,7 +851,7 @@ def test_a_manifest_survives_a_dead_ollama_and_is_stamped_at_the_end(mined, monk
     def down(*a, **k):
         raise httpx.ConnectError("refused")
 
-    monkeypatch.setattr("backend.orchestrator.agentbench.ollama.pulled_models", down)
+    monkeypatch.setattr("mahoraga.agentbench.ollama.pulled_models", down)
     agent = FakeAgent("qwen3.5:latest")
     m = manifest.build(mined, [agent], mined.load_tasks(), run_id="R1",
                        settings={"repeats": 1})
@@ -873,7 +873,7 @@ def test_the_prompt_hash_changes_when_the_prompts_do(mined):
 
 
 def test_doctor_checks_the_bench(mined, config):
-    from backend.orchestrator.agentbench.doctor import bench_checks
+    from mahoraga.agentbench.doctor import bench_checks
 
     checks = {c.name: c for c in bench_checks(mined)}
     assert checks["tasks"].ok and checks["test interpreter"].ok and checks["task clones"].ok
@@ -884,14 +884,14 @@ def test_doctor_checks_the_bench(mined, config):
 
 
 def test_doctor_flags_a_missing_test_interpreter(mined, config):
-    from backend.orchestrator.agentbench.doctor import bench_checks
+    from mahoraga.agentbench.doctor import bench_checks
 
     mined.save_config(SuiteConfig(python="/nonexistent/python"))
     assert not {c.name: c for c in bench_checks(mined)}["test interpreter"].ok
 
 
 def test_doctor_estimate_uses_measured_minutes_once_there_are_attempts(mined):
-    from backend.orchestrator.agentbench.doctor import DEFAULT_MINUTES, estimate
+    from mahoraga.agentbench.doctor import DEFAULT_MINUTES, estimate
 
     agent = FakeAgent("m", apply_gold)
     before = estimate(mined, [agent], ["blind", "feedback"], repeats=2)
@@ -905,7 +905,7 @@ def test_doctor_estimate_uses_measured_minutes_once_there_are_attempts(mined):
 
 
 def test_doctor_estimate_borrows_minutes_from_the_same_arm_on_other_repos(mined):
-    from backend.orchestrator.agentbench.doctor import ASSUMED, minutes_per_attempt
+    from mahoraga.agentbench.doctor import ASSUMED, minutes_per_attempt
 
     agent = FakeAgent("m", apply_gold)
     run_matrix(mined, [agent], ["blind"])
@@ -917,7 +917,7 @@ def test_doctor_estimate_borrows_minutes_from_the_same_arm_on_other_repos(mined)
 
 
 def test_doctor_estimate_counts_nights_after_the_work_queued_ahead(mined):
-    from backend.orchestrator.agentbench.doctor import estimate
+    from mahoraga.agentbench.doctor import estimate
 
     est = estimate(mined, [FakeAgent("m")], ["blind"], night_hours=8.0,
                    ahead=40, ahead_minutes=40 * 12.0)
@@ -1003,7 +1003,7 @@ def test_aider_tool_calls_are_counted_from_the_chat():
 def test_aider_reads_cap_hits_and_tool_calls_from_its_log(tmp_path, monkeypatch):
     log = ("Tokens: 7.2k sent, 8.2k received.\n<tool_call>\n"
            "Tokens: 9.1k sent, 1.6k received.\n")
-    monkeypatch.setattr("backend.orchestrator.agentbench.agents._launch",
+    monkeypatch.setattr("mahoraga.agentbench.agents._launch",
                         lambda *a, **k: (log, False, 12.0))
     monkeypatch.setattr("shutil.which", lambda name: "/bin/" + name)
     run = AiderAgent("m:9b", home=tmp_path).attempt(tmp_path, "p", test_cmd=None, timeout=1)
@@ -1019,7 +1019,7 @@ def test_aider_requests_may_take_the_whole_attempt(tmp_path, monkeypatch):
         seen["cmd"] = cmd
         return "Tokens: 1k sent, 10 received.\n", False, 3.0
 
-    monkeypatch.setattr("backend.orchestrator.agentbench.agents._launch", launch)
+    monkeypatch.setattr("mahoraga.agentbench.agents._launch", launch)
     monkeypatch.setattr("shutil.which", lambda name: "/bin/" + name)
     AiderAgent("m:9b", home=tmp_path).attempt(tmp_path, "p", test_cmd=None, timeout=5400.0)
     cmd = seen["cmd"]
@@ -1028,8 +1028,8 @@ def test_aider_requests_may_take_the_whole_attempt(tmp_path, monkeypatch):
 
 
 def test_an_attempt_keeps_its_failed_requests_and_the_export_reads_old_logs(mined, repo):
-    from backend.orchestrator.agentbench import export
-    from backend.orchestrator.agentbench.runner import attempt_log
+    from mahoraga.agentbench import export
+    from mahoraga.agentbench.runner import attempt_log
 
     run_matrix(mined, [FakeAgent("m", request_errors=2)], ["blind"])
     [a] = load_attempts(mined)
@@ -1159,7 +1159,7 @@ def test_a_reading_is_never_judged_against_itself(tmp_path):
 
 
 def test_only_the_last_readings_are_kept(tmp_path):
-    from backend.orchestrator.agentbench.guard import READINGS_KEPT
+    from mahoraga.agentbench.guard import READINGS_KEPT
     m = FakeMachine(speeds=tuple([100.0] * 3 + [40.0] * READINGS_KEPT))
     g = _guard(tmp_path, m)
     for _ in range(3 + READINGS_KEPT):
@@ -1420,7 +1420,7 @@ def test_the_report_and_the_verdict_print_one_median(mined, repo):
 
 
 def test_mcnemar_exact_matches_known_values():
-    from backend.orchestrator.agentbench.stats import mcnemar_exact
+    from mahoraga.agentbench.stats import mcnemar_exact
 
     assert mcnemar_exact(0, 0) == 1.0
     assert mcnemar_exact(9, 12) == pytest.approx(0.6636, abs=1e-4)   # qwen3.5 vs qwen3.6 @131k
@@ -1456,7 +1456,7 @@ def _constrained_p21(only_a, only_b, n, d):
 def test_the_paired_interval_is_the_score_test_inverted():
     import math
 
-    from backend.orchestrator.agentbench.stats import Z95, _tango_z, paired_difference
+    from mahoraga.agentbench.stats import Z95, _tango_z, paired_difference
 
     # The closed form's constrained fit is the likelihood's peak.
     for a, b, n, d in [(30, 0, 47, 0.5), (27, 1, 47, 0.4), (4, 0, 47, 0.02), (5, 3, 60, -0.05)]:
@@ -1471,7 +1471,7 @@ def test_the_paired_interval_is_the_score_test_inverted():
 
 
 def test_the_paired_interval_at_its_edges():
-    from backend.orchestrator.agentbench.stats import Z95, paired_difference
+    from mahoraga.agentbench.stats import Z95, paired_difference
 
     # No task splits the arms: the interval is ±z²/(n+z²), from the statistic
     # solved by hand.
@@ -1492,7 +1492,7 @@ def test_the_paired_interval_at_its_edges():
 
 
 def test_the_published_gaps():
-    from backend.orchestrator.agentbench.stats import paired_difference
+    from mahoraga.agentbench.stats import paired_difference
 
     # Haiku 5.5 (and Opus 5.5) against the laptop, 30 to 0 over 47 tasks.
     assert paired_difference(30, 0, 47) == pytest.approx((0.638, 0.495, 0.760), abs=1e-3)
@@ -1575,7 +1575,7 @@ def test_opencode_arm():
 
 @pytest.mark.needs_sandbox_exec
 def test_an_agent_timeout_kills_its_children(tmp_path):
-    from backend.orchestrator.agentbench.agents import _launch
+    from mahoraga.agentbench.agents import _launch
     # Found by a command line nothing else has: under bubblewrap the child has
     # its own pid namespace, so a pid it reports means nothing out here.
     naps = f"{60 + time.time_ns() % 1000 / 1000:.3f}"
@@ -1594,7 +1594,7 @@ _macos_sandbox = pytest.mark.skipif(
 
 @pytest.mark.needs_sandbox_exec
 def test_the_agent_sees_its_checkout_as_pwd(tmp_path):
-    from backend.orchestrator.agentbench.agents import _launch
+    from mahoraga.agentbench.agents import _launch
     out, _, _ = _launch(["sh", "-c", "echo $PWD"], tmp_path,
                         {"PATH": "/bin:/usr/bin", "PWD": "/somewhere/else"}, 30)
     assert out.strip() == str(tmp_path)
@@ -1603,7 +1603,7 @@ def test_the_agent_sees_its_checkout_as_pwd(tmp_path):
 @pytest.mark.needs_sandbox_exec
 @_macos_sandbox
 def test_the_sandbox_confines_writes_to_the_checkout(tmp_path):
-    from backend.orchestrator.agentbench.agents import _launch
+    from mahoraga.agentbench.agents import _launch
     # The temp area is writable by design, so stand in for the user's repo
     # with this source tree, which is not under it.
     checkout, repo = tmp_path / "checkout", Path(__file__).parent
@@ -1619,7 +1619,7 @@ def test_the_sandbox_confines_writes_to_the_checkout(tmp_path):
 @pytest.mark.needs_sandbox_exec
 @_macos_sandbox
 def test_the_sandbox_allows_localhost_only(tmp_path):
-    from backend.orchestrator.agentbench.agents import _launch
+    from mahoraga.agentbench.agents import _launch
     probe = ("import socket\n"
              "def dial(host, port):\n"
              "    s = socket.socket(); s.settimeout(3)\n"
@@ -1636,7 +1636,7 @@ def test_the_sandbox_allows_localhost_only(tmp_path):
 @pytest.mark.needs_sandbox_exec
 @pytest.mark.skipif(sys.platform != "darwin", reason="sandbox-exec is macOS-only")
 def test_the_agent_cannot_read_the_source_repo(tmp_path):
-    from backend.orchestrator.agentbench.agents import _launch
+    from mahoraga.agentbench.agents import _launch
     src, venv, work = tmp_path / "src", tmp_path / "src" / ".venv", tmp_path / "work"
     for d in (venv, work):
         d.mkdir(parents=True)
@@ -1650,7 +1650,7 @@ def test_the_agent_cannot_read_the_source_repo(tmp_path):
 
 
 def test_confinement_hides_the_repo_and_bench_but_not_the_test_venv(mined, repo, tmp_path):
-    from backend.orchestrator.agentbench.runner import confinement
+    from mahoraga.agentbench.runner import confinement
     inside = SuiteConfig(python=str(repo["path"] / ".venv" / "bin" / "python"))
     hidden, readable = confinement(mined, inside)
     assert hidden == [repo["path"].resolve(), mined.dir.parent.resolve()]
@@ -1662,10 +1662,10 @@ def test_confinement_hides_the_repo_and_bench_but_not_the_test_venv(mined, repo,
 
 # ── The queue ─────────────────────────────────────────────────────────────────
 
-from backend.orchestrator.agentbench.queue import (  # noqa: E402
+from mahoraga.agentbench.queue import (  # noqa: E402
     DONE, FAILED, PENDING, Queue, drain, parse_window, pin_problems, window_deadline,
 )
-from backend.orchestrator.agentbench.worker import run_job  # noqa: E402
+from mahoraga.agentbench.worker import run_job  # noqa: E402
 
 PIN = {"m": "sha256:0123456789abcdef"}
 
@@ -2015,7 +2015,7 @@ def test_yielding_needs_an_idle_wait(tmp_path):
 
 
 def test_machine_terms(tmp_path):
-    from backend.orchestrator.agentbench import machine
+    from mahoraga.agentbench import machine
     path = tmp_path / "machine.json"
     assert machine.load(path) == machine.Terms()  # no file, no terms
     assert machine.Terms().guard_kw() == {"wait_idle": 0, "load_room": None,
@@ -2036,7 +2036,7 @@ def test_machine_terms(tmp_path):
 
 
 def test_the_worker_runs_on_the_machine_s_terms(mined, tmp_path):
-    from backend.orchestrator.agentbench import machine
+    from mahoraga.agentbench import machine
     q = Queue(mined.dir.parent)
     q.add(str(mined.repo), ["fake:m"], "blind", pinned=PIN)
     seen = {}
@@ -2062,7 +2062,7 @@ def test_the_worker_runs_on_the_machine_s_terms(mined, tmp_path):
 @pytest.mark.needs_sandbox_exec
 @pytest.mark.skipif(sys.platform != "darwin", reason="sandbox-exec is macOS-only")
 def test_the_canary_passes_on_a_sealed_sandboxed_bench(mined, config):
-    from backend.orchestrator.agentbench import isolation
+    from mahoraga.agentbench import isolation
     # Told the harness can reach out, so the network probe runs: the sandbox
     # refuses it before anything leaves, network or none.
     checks = isolation.check(mined, config, reach_outside=lambda: True)
@@ -2073,7 +2073,7 @@ def test_the_canary_passes_on_a_sealed_sandboxed_bench(mined, config):
 
 
 def test_the_canary_fails_when_isolation_is_broken(mined, repo, config):
-    from backend.orchestrator.agentbench import isolation
+    from mahoraga.agentbench import isolation
 
     def unsandboxed(cmd, cwd, env, timeout, *writable, hidden=(), readable=(), ports=None):
         # No sandbox at all: on Linux `_launch` always has one, with /tmp private.
@@ -2105,7 +2105,7 @@ def test_the_worker_refuses_a_bench_that_isnt_isolated(mined, tmp_path):
 
 
 def test_the_attempt_limit_is_sized_from_reading_and_writing_speed():
-    from backend.orchestrator.agentbench.limit import CEILING, FLOOR, Reading, limit_secs
+    from mahoraga.agentbench.limit import CEILING, FLOOR, Reading, limit_secs
 
     # The 16 GB laptop at 131k (2026-10-15 probe, 50k deep): 2.5 calls of 98k
     # read at 140 tok/s and 8,192 written at 5.8 tok/s is 88 min, so 90.
@@ -2117,7 +2117,7 @@ def test_the_attempt_limit_is_sized_from_reading_and_writing_speed():
 def test_the_attempt_limit_is_measured_once_per_model_and_context(tmp_path):
     from types import SimpleNamespace
 
-    from backend.orchestrator.agentbench import limit
+    from mahoraga.agentbench import limit
 
     reads = []
 
@@ -2204,7 +2204,7 @@ def _manifest(run_id, digest="sha256:aaaabbbbcccc1111", dropped=None):
 
 
 def test_a_ledger_carries_receipts_exclusions_and_drops(mined, repo):
-    from backend.orchestrator.agentbench.report import ledgers, render_ledgers
+    from mahoraga.agentbench.report import ledgers, render_ledgers
 
     run_matrix(mined, [FakeAgent("m", apply_gold)], ["blind"], run_id="r1")
     run_matrix(mined, [FakeAgent("m", crashed="uncaught exception")], ["feedback"],
@@ -2221,7 +2221,7 @@ def test_a_ledger_carries_receipts_exclusions_and_drops(mined, repo):
 
 
 def test_a_ledger_warns_when_the_weights_changed_between_runs(mined, repo):
-    from backend.orchestrator.agentbench.report import ledgers
+    from mahoraga.agentbench.report import ledgers
 
     run_matrix(mined, [FakeAgent("m", apply_gold)], ["blind"], run_id="r1")
     run_matrix(mined, [FakeAgent("m", apply_gold)], ["feedback"], run_id="r2")
@@ -2242,7 +2242,7 @@ def test_mined_tasks_carry_their_commit_date(mined, repo):
 
 
 def test_mine_new_takes_only_commits_it_has_never_seen(mined, repo, config):
-    from backend.orchestrator.agentbench.mine import mine_new
+    from mahoraga.agentbench.mine import mine_new
 
     run_matrix(mined, [FakeAgent("m", apply_gold)], ["blind"])
     assert mine_new(mined, config) == []  # mul is known, refactor was dropped
@@ -2256,7 +2256,7 @@ def test_mine_new_takes_only_commits_it_has_never_seen(mined, repo, config):
 
 def test_mine_new_knows_a_commit_by_its_full_sha(mined, repo, config):
     """Short shas lengthen as a repo grows: 'bc1c708' and 'bc1c7081' are one commit."""
-    from backend.orchestrator.agentbench.mine import mine_new
+    from mahoraga.agentbench.mine import mine_new
 
     [task] = mined.load_tasks()
     task.sha = _git(repo["path"], "rev-parse", "--short=10", task.sha)
@@ -2298,7 +2298,7 @@ def test_a_follow_job_cant_name_tasks(mined):
 
 
 def test_following_a_pinned_clone_fetches_and_mines_upstream(repo, tmp_path, config):
-    from backend.orchestrator.agentbench.worker import follow
+    from mahoraga.agentbench.worker import follow
 
     pinned = tmp_path / "pinned"
     _git(tmp_path, "clone", "-q", str(repo["path"]), str(pinned))
@@ -2407,9 +2407,9 @@ def test_a_hand_edited_null_takes_the_field_s_default(tmp_path):
 
 # ── Tonight: a repo to an answer by morning ──────────────────────────────────
 
-from backend.orchestrator.agentbench import tonight  # noqa: E402
-from backend.orchestrator.agentbench.guard import Check  # noqa: E402
-from backend.orchestrator.cli.commands import agentbench as ab_cli  # noqa: E402
+from mahoraga.agentbench import tonight  # noqa: E402
+from mahoraga.agentbench.guard import Check  # noqa: E402
+from mahoraga.cli import agentbench as ab_cli  # noqa: E402
 
 
 def test_a_window_through_midnight_is_its_real_length():
@@ -2446,7 +2446,7 @@ def test_a_tonight_job_leaves_a_morning_report_and_says_so(mined, tmp_path):
 
 
 def test_with_usage_saved_the_morning_carries_the_verdict(mined, tmp_path):
-    from backend.orchestrator.audit import usage
+    from mahoraga.audit import usage
 
     usage.save(mined.root, usage.Usage(tasks_per_month=200, api_spend=150))
     q = Queue(mined.dir.parent)
@@ -2487,9 +2487,9 @@ def tonight_env(tmp_path, monkeypatch):
     checks = [Check("power", True, "AC"), Check("aider", True, "/bin/aider"),
               Check("ollama", True, "1 models")]
     monkeypatch.setattr(Guard, "preflight", lambda self, agents: list(checks))
-    monkeypatch.setattr("backend.orchestrator.agentbench.isolation.check",
+    monkeypatch.setattr("mahoraga.agentbench.isolation.check",
                         lambda bench, config: [Check("isolation: source", True, "hidden")])
-    monkeypatch.setattr("backend.orchestrator.agentbench.ollama.pulled_models",
+    monkeypatch.setattr("mahoraga.agentbench.ollama.pulled_models",
                         lambda: {"qwen3.5:latest": "sha256:0123456789abcdef"})
     monkeypatch.setattr(manifest, "machine", lambda: {"memory_gb": 16})
     monkeypatch.setattr(manifest, "agent_versions",
@@ -2585,7 +2585,7 @@ def test_tonight_waits_out_a_machine_on_battery(repo, tonight_env):
 
 
 def test_tonight_saves_how_you_use_the_cloud_once(repo, tonight_env):
-    from backend.orchestrator.audit import usage
+    from mahoraga.audit import usage
 
     runner = CliRunner()
     base = ["tonight", str(repo["path"]), "--python", sys.executable]
@@ -2603,7 +2603,7 @@ def test_tonight_saves_how_you_use_the_cloud_once(repo, tonight_env):
 
 
 def test_tonight_asks_in_a_terminal_and_asks_again_on_a_bad_answer(repo, tonight_env, monkeypatch):
-    from backend.orchestrator.audit import usage
+    from mahoraga.audit import usage
 
     monkeypatch.setattr(ab_cli, "_interactive", lambda: True)
     r = CliRunner().invoke(agentbench_app, ["tonight", str(repo["path"]), "--python", sys.executable],
@@ -2649,7 +2649,7 @@ def test_the_guard_never_asks_ollama_about_a_cloud_arm(tmp_path):
 
 
 def test_a_cloud_attempt_keeps_its_cost_in_the_export(mined):
-    from backend.orchestrator.agentbench import export
+    from mahoraga.agentbench import export
 
     run_matrix(mined, [FakeCloudAgent("model-1", apply_gold)], ["blind"])
     [a] = load_attempts(mined)
@@ -2674,7 +2674,7 @@ def test_the_queue_never_holds_a_cloud_arm(mined, repo, monkeypatch):
 
 
 def test_the_export_writes_models_only_when_the_agent_said(mined):
-    from backend.orchestrator.agentbench import export
+    from mahoraga.agentbench import export
 
     run_matrix(mined, [FakeAgent("m", apply_gold)], ["blind"])
     [a] = load_attempts(mined)

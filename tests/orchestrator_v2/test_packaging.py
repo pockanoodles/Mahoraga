@@ -1,7 +1,7 @@
 """Packaging stays consistent with the code.
 
-pyproject.toml is what gets published; requirements*.txt is what CI and
-setup.sh install. Both list the dependencies, so a test keeps the copies from
+pyproject.toml is what gets published; requirements.txt is what CI
+installs. Both list the dependencies, so a test keeps the copies from
 drifting, and the console scripts must point at something that exists.
 """
 from __future__ import annotations
@@ -24,31 +24,21 @@ def _requirements(name: str) -> set[str]:
     return {line.replace(" ", "") for line in lines if line}
 
 
-def test_requirements_txt_is_runtime_dev_and_router_dependencies():
+def test_requirements_txt_is_runtime_and_dev_dependencies():
     extras = PROJECT["optional-dependencies"]
-    declared = set(PROJECT["dependencies"]) | set(extras["dev"]) | set(extras["router"])
+    declared = set(PROJECT["dependencies"]) | set(extras["dev"])
     assert _requirements("requirements.txt") == declared
 
 
-def test_requirements_semantic_txt_is_the_semantic_extra():
-    assert _requirements("requirements-semantic.txt") == set(PROJECT["optional-dependencies"]["semantic"])
-
-
-def test_the_semantic_extra_brings_the_index_it_searches():
-    # Without hnswlib, semantic memory has embeddings and nothing to search them in.
-    extras = PROJECT["optional-dependencies"]
-    assert set(extras["router"]) <= set(extras["semantic"])
-
-
 def test_version_is_written_once_and_read_by_pyproject():
-    from backend.orchestrator.__version__ import __version__
+    from mahoraga.__version__ import __version__
 
     assert re.fullmatch(r"\d+\.\d+\.\d+", __version__)
     assert PROJECT["dynamic"] == ["version"]
 
 
 def test_console_scripts_resolve_to_callables():
-    assert {"mahoraga", "orch"} <= PROJECT["scripts"].keys()
+    assert PROJECT["scripts"].keys() == {"mahoraga"}
     for target in PROJECT["scripts"].values():
         module, func = target.split(":")
         assert callable(getattr(importlib.import_module(module), func))
@@ -60,9 +50,7 @@ def test_the_cli_runs_without_hnswlib(tmp_path):
     code = "\n".join([
         "import sys",
         "sys.modules['hnswlib'] = None  # makes `import hnswlib` raise ImportError",
-        "from backend.orchestrator.routing import episodic_memory",
-        "assert not episodic_memory._HNSWLIB_AVAILABLE",
-        "from backend.orchestrator.cli.main import main",
+        "from mahoraga.cli.main import main",
         "sys.argv = ['mahoraga', 'audit', '--help']",
         "main()",
     ])

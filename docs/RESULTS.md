@@ -4,14 +4,14 @@ Every number the routing layer publishes, the artifact it came from, and the
 limits it carries. Nothing here is quoted from memory, since each figure is
 recomputed from a per-case JSONL committed to this repo. The audit's numbers
 (local agents on real repositories, and the cloud agent on the same tasks) are
-in [the report](report/2026-10-local-coding-ai.md), and the same `orch bench
+in [the report](report/2026-10-local-coding-ai.md), and the same `mahoraga bench
 verify` recomputes them from the attempts in
 [`experiments/agentbench/`](../experiments/agentbench/).
 
 ## Verify it in one second
 
 ```bash
-orch bench verify
+mahoraga bench verify
 ```
 
 No models, no network, no API key, no GPU. It reads the committed per-case
@@ -20,7 +20,7 @@ the value published below. It exits nonzero on any mismatch and runs in CI, so
 prose cannot drift away from data.
 
 That is the cheap half of reproducibility. The expensive half —
-[`orch bench repro`](app.md#reproduce-the-benchmark) — re-runs the whole
+`orch bench repro` (the router's, in pockanoodles/mahoraga-router) — re-runs the whole
 benchmark on your hardware (~3.5 h, Ollama + `claude` CLI). Verification asks
 "does the README match the data"; reproduction asks "is the data real here".
 They answer different questions and you want both.
@@ -113,7 +113,7 @@ Not supported, and not claimed anywhere:
 
 - **Anything about production, users, uptime, or scale.** Mahoraga has one user
   by design. Daily-use figures are tracked separately by
-  [`orch metrics usage`](app.md#monitoring) and are a different claim.
+  `orch metrics usage` (the router's) and are a different claim.
 - **That the contextual bandit improves routing.** It does not, measurably: in
   head-to-head evaluation it never beat round-robin between the two local arms.
   The bandit is architecture in this repo, not a result. The cascade is the
@@ -129,4 +129,4 @@ Not supported, and not claimed anywhere:
 Published numbers live in [`experiments/claims.json`](../experiments/claims.json),
 bound to the artifact they were computed from and the decimal place they were
 printed at. If a number is not in that manifest with an artifact behind it, it
-does not go in the README. `orch bench verify` enforces this in CI.
+does not go in the README. `mahoraga bench verify` enforces this in CI.

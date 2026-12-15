@@ -1053,6 +1053,7 @@ def test_aider_request_errors_count_one_per_failed_request():
     assert aider_request_errors("Applied edit to m.py\nTokens: 2.6k sent, 206 received.") == 0
 
 
+# Needs sandbox-exec: launches the agent through _launch, which wraps it in sandbox-exec.
 @pytest.mark.needs_sandbox_exec
 def test_an_agent_that_asks_a_question_gets_eof_not_a_hang(tmp_path):
     ask = [sys.executable, "-c", "import sys; print('answer=' + repr(sys.stdin.readline()))"]
@@ -1573,6 +1574,7 @@ def test_opencode_arm():
         parse_arm("opencode:qwen3-coder:480b-cloud")
 
 
+# Needs sandbox-exec: launches the agent through _launch, which wraps it in sandbox-exec.
 @pytest.mark.needs_sandbox_exec
 def test_an_agent_timeout_kills_its_children(tmp_path):
     from mahoraga.agentbench.agents import _launch
@@ -1592,6 +1594,7 @@ _macos_sandbox = pytest.mark.skipif(
     reason="sandbox-exec is macOS only")
 
 
+# Needs sandbox-exec: launches the agent through _launch, which wraps it in sandbox-exec.
 @pytest.mark.needs_sandbox_exec
 def test_the_agent_sees_its_checkout_as_pwd(tmp_path):
     from mahoraga.agentbench.agents import _launch
@@ -1600,6 +1603,7 @@ def test_the_agent_sees_its_checkout_as_pwd(tmp_path):
     assert out.strip() == str(tmp_path)
 
 
+# Needs sandbox-exec: checks real sandbox-exec write confinement, so exec must be allowed.
 @pytest.mark.needs_sandbox_exec
 @_macos_sandbox
 def test_the_sandbox_confines_writes_to_the_checkout(tmp_path):
@@ -1616,6 +1620,7 @@ def test_the_sandbox_confines_writes_to_the_checkout(tmp_path):
     assert not (Path.home() / ".agentbench-sandbox-probe").exists()
 
 
+# Needs sandbox-exec: checks real sandbox-exec network rules, so exec must be allowed.
 @pytest.mark.needs_sandbox_exec
 @_macos_sandbox
 def test_the_sandbox_allows_localhost_only(tmp_path):
@@ -1633,6 +1638,7 @@ def test_the_sandbox_allows_localhost_only(tmp_path):
     assert external == "blocked"   # denied before it left the machine
 
 
+# Needs sandbox-exec: checks real sandbox-exec read denial, so exec must be allowed.
 @pytest.mark.needs_sandbox_exec
 @pytest.mark.skipif(sys.platform != "darwin", reason="sandbox-exec is macOS-only")
 def test_the_agent_cannot_read_the_source_repo(tmp_path):
@@ -1656,7 +1662,15 @@ def test_confinement_hides_the_repo_and_bench_but_not_the_test_venv(mined, repo,
     assert hidden == [repo["path"].resolve(), mined.dir.parent.resolve()]
     assert readable == [(repo["path"] / ".venv").resolve()]
     # Named wherever it lives: an agent that hides more still runs the tests.
-    elsewhere = Path(sys.executable).parent.parent.resolve()
+    # Computed independently of suite_env: a venv is the dir with pyvenv.cfg two
+    # levels up; otherwise the install the resolved interpreter lives in (on
+    # Homebrew bin/python3 is a symlink into Frameworks, so resolve first).
+    exe = Path(sys.executable)
+    if (exe.parent.parent / "pyvenv.cfg").is_file():
+        elsewhere = exe.parent.parent.resolve()
+    else:
+        real = exe.resolve()
+        elsewhere = real.parent.parent if real.parent.name == "bin" else real.parent
     assert confinement(mined, SuiteConfig(python=sys.executable))[1] == [elsewhere]
 
 
@@ -2059,6 +2073,7 @@ def test_the_worker_runs_on_the_machine_s_terms(mined, tmp_path):
 # ── Isolation canary ──────────────────────────────────────────────────────────
 
 
+# Needs sandbox-exec: runs the canary agent inside sandbox-exec.
 @pytest.mark.needs_sandbox_exec
 @pytest.mark.skipif(sys.platform != "darwin", reason="sandbox-exec is macOS-only")
 def test_the_canary_passes_on_a_sealed_sandboxed_bench(mined, config):
